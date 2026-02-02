@@ -10,6 +10,19 @@ export default defineConfig(({ mode }) => {
         host: true, // This will bind to all interfaces
         strictPort: false,
         proxy: {
+          // Direct Ollama API access (using Docker hostname)
+          '/api/tags': {
+            target: 'http://ollama:11434/api',
+            changeOrigin: true,
+            secure: false,
+            rewrite: (path) => path.replace(/^\/api/, ''),
+          },
+          '/api/models': {
+            target: 'http://openwebui:8080',
+            changeOrigin: true,
+            secure: false,
+            rewrite: (path) => path.replace(/^\/api/, '/api'),
+          },
           // Ollama proxy
           '/api/ollama': {
             target: 'http://ollama:11434',

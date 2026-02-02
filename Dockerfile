@@ -8,7 +8,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install all dependencies (including duckdb)
-RUN npm install
+RUN npm install --legacy-peer-deps
 
 # Create necessary directories
 RUN mkdir -p vectorstores/duckdb data logs

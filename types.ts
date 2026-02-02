@@ -22,6 +22,12 @@ export interface VectorStoreConfig {
   distanceMetric?: 'cosine' | 'euclidean' | 'dotproduct';
   batchSize?: number;
   local?: boolean;
+  embeddingEngine?: {
+    provider: string;
+    model: string;
+    endpoint?: string;
+    dimensions: number;
+  };
 }
 
 export interface UserVectorStore {

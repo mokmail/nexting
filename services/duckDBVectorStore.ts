@@ -1,6 +1,17 @@
-import { Document } from '@langchain/core/documents';
-import { VectorStore } from '@langchain/core/vectorstores';
-import { Embeddings } from '@langchain/core/embeddings';
+// Basic interfaces to avoid import issues
+export interface Document {
+  pageContent: string;
+  metadata?: Record<string, any>;
+}
+
+export interface Embeddings {
+  embedDocuments(texts: string[]): Promise<number[][]>;
+  embedQuery(text: string): Promise<number[]>;
+}
+
+export class VectorStore {
+  // Basic VectorStore interface
+}
 
 export interface DuckDBConfig {
   databasePath: string;

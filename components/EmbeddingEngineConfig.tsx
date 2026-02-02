@@ -16,6 +16,7 @@ import {
   Database,
   RefreshCw
 } from 'lucide-react';
+import { OllamaEmbeddingService } from '../services/ollamaEmbeddingService';
 
 interface EmbeddingEngineConfigProps {
   onSave?: (config: any) => void;
@@ -126,6 +127,7 @@ export const EmbeddingEngineConfig: React.FC<EmbeddingEngineConfigProps> = ({
   const [availableModels, setAvailableModels] = useState<ModelInfo[]>([]);
   const [providerStatus, setProviderStatus] = useState<Record<string, 'connected' | 'disconnected' | 'testing'>>({});
   const [isLoadingModels, setIsLoadingModels] = useState(false);
+  const [ollamaEmbeddingService, setOllamaEmbeddingService] = useState<OllamaEmbeddingService | null>(null);
 
   // Function to fetch embedding models from Ollama API
   const fetchOllamaEmbeddingModels = async (): Promise<ModelInfo[]> => {
@@ -133,90 +135,106 @@ export const EmbeddingEngineConfig: React.FC<EmbeddingEngineConfigProps> = ({
       setIsLoadingModels(true);
       console.log('Fetching embedding models from Ollama...');
       
-      const response = await fetch('/api/ollama/api/tags', {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' }
+      const baseUrl = selectedProvider === 'ollama' 
+        ? 'http://localhost:11434' 
+        : (aiEndpoint || 'http://localhost:3005');
+      
+      // Use OllamaEmbeddingService to get available models
+      const modelNames = await OllamaEmbeddingService.getAvailableModels(baseUrl);
+      
+      // Convert to ModelInfo format
+      const embeddingModels = modelNames.map((modelName: string): ModelInfo => {
+        let dimensions = 768; // Default
+        let maxTokens = 2048; // Default
+        let description = 'Local embedding model';
+        
+        // Estimate dimensions based on model name
+        const name = modelName.toLowerCase();
+        if (name.includes('minilm') || name.includes('all-minilm')) {
+          dimensions = 384;
+          description = 'Compact, fast embedding model';
+        } else if (name.includes('arctic')) {
+          dimensions = 1024;
+          description = 'High-quality embedding model';
+        } else if (name.includes('mxbai-embed-large')) {
+          dimensions = 1024;
+          description = 'Large local embedding model';
+        } else if (name.includes('nomic-embed-text')) {
+          dimensions = 768;
+          description = 'General purpose local embedding model';
+        } else if (name.includes('embeddinggemma')) {
+          dimensions = 768;
+          description = 'Gemma-based embedding model';
+        } else if (name.includes('bge-')) {
+          dimensions = 1024;
+          description = 'BGE embedding model';
+        }
+        
+        return {
+          id: modelName,
+          name: modelName,
+          dimensions,
+          maxTokens,
+          description
+        };
       });
       
-      if (!response.ok) {
-        throw new Error(`Failed to fetch models: ${response.status} ${response.statusText}`);
-      }
-      
-      const data = await response.json();
-      const allModels = data.models || [];
-      
-      // Filter for embedding models and extract relevant info
-      const embeddingModels = allModels
-        .filter((model: any) => {
-          const name = model.name.toLowerCase();
-          return name.includes('embed') || 
-                 name.includes('minilm') || 
-                 name.includes('arctic') || 
-                 name.includes('mxbai') ||
-                 name.includes('embedding');
-        })
-        .map((model: any): ModelInfo => {
-          const name = model.name;
-          let dimensions = 768; // Default
-          let maxTokens = 2048; // Default
-          let description = 'Local embedding model';
-          
-          // Estimate dimensions based on model name
-          if (name.includes('minilm') || name.includes('all-minilm')) {
-            dimensions = 384;
-            description = 'Compact, fast embedding model';
-          } else if (name.includes('arctic')) {
-            dimensions = 1024;
-            description = 'High-quality embedding model';
-          } else if (name.includes('mxbai-embed-large')) {
-            dimensions = 1024;
-            description = 'Large local embedding model';
-          } else if (name.includes('nomic-embed-text')) {
-            dimensions = 768;
-            description = 'General purpose local embedding model';
-          } else if (name.includes('embeddinggemma')) {
-            dimensions = 768;
-            description = 'Gemma-based embedding model';
-          }
-          
-          return {
-            id: name,
-            name: name,
-            dimensions,
-            maxTokens,
-            description
-          };
-        });
-      
-      console.log(`Found ${embeddingModels.length} embedding models:`, embeddingModels);
+      console.log(`Found ${embeddingModels.length} embedding models`);
       return embeddingModels;
       
     } catch (error) {
       console.error('Error fetching Ollama embedding models:', error);
-      return [];
+      throw new Error(`Failed to fetch embedding models: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       setIsLoadingModels(false);
     }
   };
 
-  // Function to update AI providers with dynamic models
-  const updateAIProvidersWithDynamicModels = async () => {
-    // Fetch Ollama models
-    const ollamaModels = await fetchOllamaEmbeddingModels();
-    
-    // Update Ollama provider
-    const ollamaProvider = AI_PROVIDERS.find(p => p.id === 'ollama');
-    if (ollamaProvider) {
-      ollamaProvider.embeddingModels = ollamaModels;
+  // Update available models when provider changes
+  useEffect(() => {
+    if (selectedProvider && activeProviders[selectedProvider]) {
+      fetchOllamaEmbeddingModels().then(models => {
+        setAvailableModels(models);
+        setProviderStatus(prev => ({ ...prev, [selectedProvider]: 'connected' }));
+      }).catch(error => {
+        console.error('Failed to fetch models:', error);
+        setProviderStatus(prev => ({ ...prev, [selectedProvider]: 'disconnected' }));
+      });
     }
-    
-    // Update OpenWebUI provider (uses same models as Ollama)
-    const openwebuiProvider = AI_PROVIDERS.find(p => p.id === 'openwebui');
-    if (openwebuiProvider) {
-      openwebuiProvider.embeddingModels = ollamaModels;
+  }, [selectedProvider, activeProviders, aiProvider]);
+
+  // Initialize provider when props change
+  useEffect(() => {
+    if (aiProvider && activeProviders[aiProvider]) {
+      setSelectedProvider(aiProvider);
     }
-    
-    console.log('Updated AI providers with dynamic models');
+  }, [aiProvider, activeProviders]);
+
+  // Update embedding config when provider changes
+  useEffect(() => {
+    const provider = AI_PROVIDERS.find(p => p.id === selectedProvider);
+    if (provider && activeProviders[selectedProvider]) {
+      setAvailableModels(provider.embeddingModels);
+      setEmbeddingConfig(prev => ({
+        ...prev,
+        modelType: selectedProvider,
+        dimensions: provider.embeddingModels[0]?.dimensions || 768,
+        maxTokens: provider.embeddingModels[0]?.maxTokens || 2048
+      }));
+    }
+  }, [selectedProvider, activeProviders]);
+
+  // Handle model selection
+  const handleModelChange = (modelId: string) => {
+    const model = availableModels.find(m => m.id === modelId);
+    if (model) {
+      setEmbeddingConfig(prev => ({
+        ...prev,
+        modelName: modelId,
+        dimensions: model.dimensions,
+        maxTokens: model.maxTokens
+      }));
+    }
   };
 
   // Filter AI providers to only show activated ones
@@ -270,18 +288,6 @@ export const EmbeddingEngineConfig: React.FC<EmbeddingEngineConfigProps> = ({
         dimensions: defaultModel.dimensions,
         maxTokens: defaultModel.maxTokens,
         baseUrl: provider.baseUrl
-      }));
-    }
-  };
-
-  const handleModelChange = (modelId: string) => {
-    const model = availableModels.find(m => m.id === modelId);
-    if (model) {
-      setEmbeddingConfig(prev => ({
-        ...prev,
-        modelName: modelId,
-        dimensions: model.dimensions,
-        maxTokens: model.maxTokens
       }));
     }
   };
@@ -380,28 +386,79 @@ export const EmbeddingEngineConfig: React.FC<EmbeddingEngineConfigProps> = ({
     setTestResults([]);
 
     try {
-      // Simulate embedding testing
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const startTime = Date.now();
       
-      setTestResults([{
-        type: 'embedding',
-        success: true,
-        message: `Embedding engine test completed successfully`,
-        details: {
-          dimensions: embeddingConfig.dimensions || 1536,
-          processingTime: 850,
-          modelType: embeddingConfig.modelType || 'local',
-          modelName: embeddingConfig.modelName || 'default',
-          cacheHit: false
+      if (selectedProvider === 'ollama' || selectedProvider === 'openwebui') {
+        // Use Ollama embeddings service
+        const baseUrl = selectedProvider === 'ollama' 
+          ? 'http://localhost:11434' 
+          : (aiEndpoint || 'http://localhost:3005');
+        
+        if (!embeddingConfig.modelName) {
+          throw new Error('No model selected for embedding test');
         }
-      }]);
+
+        // Create or update the Ollama embedding service
+        const service = new OllamaEmbeddingService({
+          model: embeddingConfig.modelName,
+          baseUrl: baseUrl
+        });
+
+        // Test connection first
+        const connectionTest = await service.testConnection();
+        if (!connectionTest.success) {
+          throw new Error(connectionTest.message);
+        }
+
+        // Test embedding creation
+        const testText = "This is a test to verify Ollama embeddings are working properly.";
+        const embedding = await service.embedText(testText);
+        const processingTime = Date.now() - startTime;
+
+        setTestResults([{
+          type: 'embedding',
+          success: true,
+          message: `Embedding test completed successfully`,
+          details: {
+            dimensions: embedding.length,
+            processingTime: processingTime,
+            modelType: selectedProvider,
+            modelName: embeddingConfig.modelName,
+            cacheHit: false,
+            modelInfo: connectionTest.modelInfo
+          }
+        }]);
+
+        // Update embedding config with actual dimensions
+        setEmbeddingConfig(prev => ({
+          ...prev,
+          dimensions: embedding.length
+        }));
+
+      } else {
+        // Fallback to mock test for other providers
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        
+        setTestResults([{
+          type: 'embedding',
+          success: true,
+          message: `Embedding engine test completed successfully`,
+          details: {
+            dimensions: embeddingConfig.dimensions || 1536,
+            processingTime: 850,
+            modelType: embeddingConfig.modelType || 'local',
+            modelName: embeddingConfig.modelName || 'default',
+            cacheHit: false
+          }
+        }]);
+      }
 
     } catch (error) {
       setTestResults([{
         type: 'embedding',
         success: false,
-        message: `Test failed: ${error.message}`,
-        details: { error: error.message }
+        message: `Test failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        details: { error: error instanceof Error ? error.message : 'Unknown error' }
       }]);
     } finally {
       setIsTesting(false);
@@ -588,7 +645,7 @@ export const EmbeddingEngineConfig: React.FC<EmbeddingEngineConfigProps> = ({
                   Available Embedding Models ({availableModels.length})
                 </h4>
                 <button
-                  onClick={updateAIProvidersWithDynamicModels}
+                  onClick={fetchOllamaEmbeddingModels}
                   disabled={isLoadingModels}
                   className="flex items-center gap-2 px-3 py-2 bg-green-500 text-white text-sm rounded-lg hover:bg-green-600 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors"
                 >

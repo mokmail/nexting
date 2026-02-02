@@ -1,7 +1,12 @@
 import { Silo, DataPackage } from '../types';
 import { dbService } from './localDb';
 import { createDuckDBVectorStore } from './duckDBVectorStore';
-import { Embeddings } from '@langchain/core/embeddings';
+
+// Basic Embeddings interface to avoid import issues
+interface Embeddings {
+  embedDocuments(texts: string[]): Promise<number[][]>;
+  embedQuery(text: string): Promise<number[]>;
+}
 
 export class SiloManager {
   
