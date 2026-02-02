@@ -24,7 +24,7 @@ const INITIAL_USER: UserProfile = {
     favoriteSources: ['SharePoint', 'GitHub', 'InternalWiki'],
     aiProvider: 'openwebui',
     aiModel: 'llama3.2:latest',
-    aiEndpoint: 'http://openwebui:3005',
+    aiEndpoint: 'http://localhost:3005',
     masterColor: '#475569', // Slate-600
     embeddingModel: 'Xenova/all-MiniLM-L6-v2'
   }
@@ -62,7 +62,7 @@ const App: React.FC = () => {
           if (parsed.aiProvider === 'ollama') {
             parsed.aiProvider = 'openwebui';
             if (parsed.aiEndpoint && parsed.aiEndpoint.includes('11434')) {
-              parsed.aiEndpoint = 'http://openwebui:3005';
+              parsed.aiEndpoint = 'http://localhost:3005';
             }
             // Save migrated prefs (store only the preferences object for consistency)
             try { localStorage.setItem('userPreferences', JSON.stringify(parsed)); } catch (e) {}

@@ -15,7 +15,7 @@ export interface GlobalConfig {
 const DEFAULT_GLOBAL_CONFIG: GlobalConfig = {
   aiProvider: 'openwebui',
   aiModel: 'llama3.2:latest',
-  aiEndpoint: 'http://openwebui:3005',
+  aiEndpoint: 'http://localhost:3005',
   embeddingModel: 'nomic-embed-text:latest',
   vectorStoreConfig: {
     type: 'indexeddb',

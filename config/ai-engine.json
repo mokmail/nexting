@@ -1,6 +1,6 @@
 {
   "aiProvider": "openwebui",
   "aiModel": "llama3.2:latest",
-  "aiEndpoint": "http://openwebui:3005",
+  "aiEndpoint": "http://localhost:3005",
   "openWebUiApiKey": ""
 }
