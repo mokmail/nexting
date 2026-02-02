@@ -71,7 +71,7 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
   const [selectedStore, setSelectedStore] = useState<UserVectorStore | null>(null);
   const [editingStore, setEditingStore] = useState<UserVectorStore | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterType, setFilterType] = useState<'all' | 'chroma' | 'faiss'>('all');
+  const [filterType, setFilterType] = useState<'all' | 'chroma' | 'faiss' | 'duckdb' | 'quadrant' | 'neo4j'>('all');
   const [sortBy, setSortBy] = useState<'name' | 'created' | 'type'>('created');
   const [isCreating, setIsCreating] = useState(false);
   const [ollamaModels, setOllamaModels] = useState<OllamaModel[]>([]);
@@ -80,7 +80,7 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
   // Form states
   const [newStoreName, setNewStoreName] = useState('');
   const [newStoreDescription, setNewStoreDescription] = useState('');
-  const [newStoreType, setNewStoreType] = useState<'chroma' | 'faiss'>('chroma');
+  const [newStoreType, setNewStoreType] = useState<string>('chroma');
   const [dimensions, setDimensions] = useState(getModelDimensions('text-embedding-ada-002'));
   const [embeddingModel, setEmbeddingModel] = useState('text-embedding-ada-002');
   
@@ -189,6 +189,17 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
     
     // Return mapped color or default
     return colorMap[color] || 'bg-slate-100 text-slate-700 border-slate-200';
+  };
+
+  const getTypeBadgeClass = (type: string) => {
+    switch (type) {
+      case 'chroma': return 'bg-blue-100 text-blue-700';
+      case 'faiss': return 'bg-emerald-100 text-emerald-700';
+      case 'duckdb': return 'bg-indigo-100 text-indigo-700';
+      case 'quadrant': return 'bg-orange-100 text-orange-700';
+      case 'neo4j': return 'bg-teal-100 text-teal-700';
+      default: return 'bg-slate-100 text-slate-700';
+    }
   };
 
   // Auto-update dimensions when embedding model changes
@@ -403,6 +414,9 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
             <option value="all">All Types</option>
             <option value="chroma">ChromaDB</option>
             <option value="faiss">FAISS</option>
+            <option value="duckdb">DuckDB</option>
+            <option value="quadrant">Quadrant</option>
+            <option value="neo4j">Neo4j</option>
           </select>
           <select
             value={sortBy}
@@ -460,11 +474,7 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
                 <div>
                   <h3 className="font-semibold text-slate-900">{store.name}</h3>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`inline-block px-2 py-1 text-xs rounded-full ${
-                      store.config.type === 'chroma'
-                        ? 'bg-blue-100 text-blue-700'
-                        : 'bg-green-100 text-green-700'
-                    }`}>
+                    <span className={`inline-block px-2 py-1 text-xs rounded-full ${getTypeBadgeClass(store.config.type)}`}>
                       {store.config.type.toUpperCase()}
                     </span>
                     {getStoreSilos(store).map((silo) => (
@@ -606,6 +616,9 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
                   >
                     <option value="chroma">ChromaDB (Recommended)</option>
                     <option value="faiss">FAISS (High Performance)</option>
+                    <option value="duckdb">DuckDB (Local SQL Vector Store)</option>
+                    <option value="quadrant">Quadrant (Vector DB Server)</option>
+                    <option value="neo4j">Neo4j (Graph + Vector Index)</option>
                   </select>
                 </div>
                 

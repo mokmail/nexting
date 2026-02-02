@@ -1,6 +1,10 @@
 import { Document, VectorStoreType, VectorStoreConfig } from '../types';
 import { RealChromaVectorStore } from './realChromaVectorStore';
 import { RealFaissVectorStore } from './realFaissVectorStore';
+import { DuckDBVectorStore, createDuckDBVectorStore } from './duckDBVectorStore';
+import OllamaEmbeddings from './ollamaEmbeddings';
+import { QuadrantVectorStore } from './quadrantVectorStore';
+import { Neo4jVectorStore } from './neo4jVectorStore';
 
 export interface VectorStore {
   name: string;
@@ -222,6 +226,22 @@ export function createVectorStore(config: VectorStoreConfig): IVectorStore {
       return new ChromaVectorStore(config);
     case 'faiss':
       return new FaissVectorStore(config);
+    case 'duckdb':
+      // Create DuckDB vector store backed by Ollama embeddings by default
+      try {
+        const embeddings = new OllamaEmbeddings({ endpoint: (config.connectionString || undefined) });
+        // Use connectionString as siloId when available
+        const siloId = (config.indexName || config.connectionString || 'default').toString();
+        return createDuckDBVectorStore(embeddings as any, siloId, { databasePath: config.connectionString || `./vectorstores/duckdb/${siloId}.duckdb` });
+      } catch (e) {
+        console.warn('Failed to initialize DuckDB vector store with Ollama embeddings:', e);
+        // Fallback to in-memory DuckDBVectorStore without embeddings
+        return new DuckDBVectorStore({ embedQuery: async () => [], embedDocuments: async () => [] } as any, { databasePath: config.connectionString || './vectorstores/duckdb/default.duckdb' });
+      }
+    case 'quadrant':
+      return new QuadrantVectorStore(config);
+    case 'neo4j':
+      return new Neo4jVectorStore(config);
     case 'pinecone':
       throw new Error('Pinecone not implemented yet');
     case 'qdrant':
@@ -348,5 +368,30 @@ export const DEFAULT_CONFIGS: Record<VectorStoreType, VectorStoreConfig> = {
     indexName: 'cio-knowledge',
     dimensions: 768,
     distanceMetric: 'cosine'
+  }
+  ,
+  duckdb: {
+    type: 'duckdb',
+    connectionString: './vectorstores/duckdb',
+    dimensions: 768,
+    distanceMetric: 'cosine',
+    local: true
+  },
+  quadrant: {
+    type: 'quadrant',
+    connectionString: 'http://localhost:8000',
+    indexName: 'cio-knowledge',
+    dimensions: 768,
+    distanceMetric: 'cosine',
+    local: true
+  },
+  neo4j: {
+    type: 'neo4j',
+    connectionString: 'http://localhost:7474',
+    username: '',
+    password: '',
+    dimensions: 768,
+    distanceMetric: 'cosine',
+    local: true
   }
 };

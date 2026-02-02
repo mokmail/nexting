@@ -1,6 +1,7 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
 import { Document, SearchResult, CitationInfo, UserProfile } from "../types";
+import OllamaEmbeddings from './ollamaEmbeddings';
 
 export interface OllamaModel {
   name: string;
@@ -14,6 +15,16 @@ export interface OllamaModel {
     parameter_size: string;
     quantization_level: string;
   };
+}
+
+// Helper to provide embeddings implementation
+export function getEmbeddingsProvider(provider?: string, endpoint?: string) {
+  if (provider === 'ollama') {
+    return new OllamaEmbeddings({ endpoint: endpoint || undefined });
+  }
+
+  // Default fallback: OllamaEmbeddings (safe if Ollama is available)
+  return new OllamaEmbeddings({ endpoint: endpoint || undefined });
 }
 
 export class AIService {

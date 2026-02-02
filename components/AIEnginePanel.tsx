@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { UserProfile } from '../types';
 import { AIService } from '../services/aiService';
+import { EnhancedVectorStoreManager } from './EnhancedVectorStoreManager';
+import { userVectorStoreManager } from '../services/userVectorStoreManager';
 
 interface AIEnginePanelProps {
   user: UserProfile;
@@ -765,6 +767,19 @@ export const AIEnginePanel: React.FC<AIEnginePanelProps> = ({ user, setUser }) =
               </div>
             ))}
           </div>
+        </div>
+        {/* Vector Store Manager Integration */}
+        <div className="mt-8">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-bold text-slate-900">Vector Stores</h2>
+            <div className="text-sm text-slate-500">Manage DuckDB, Quadrant, Neo4j and other stores</div>
+          </div>
+          <EnhancedVectorStoreManager
+            currentStore={userVectorStoreManager.getVectorStores().find(s => s.isActive)}
+            onStoreSelect={(store) => {
+              console.log('Selected store from AI Engine page:', store.name);
+            }}
+          />
         </div>
       </div>
     </div>
