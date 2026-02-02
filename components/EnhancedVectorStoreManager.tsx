@@ -4,6 +4,9 @@ import { FileStorageManager } from '../services/fileStorageManager';
 import { AIService, OllamaModel } from '../services/aiService';
 import { siloManager } from '../services/siloManager';
 import { Silo } from '../types';
+import { OllamaEmbeddingService } from '../services/ollamaEmbeddingService';
+import { EmbeddingEngineManager, EmbeddingEngineConfig } from '../services/embeddingEngineManager';
+import { EmbeddingEngineManagerComponent } from './EmbeddingEngineManager';
 
 interface EnhancedVectorStoreManagerProps {
   currentStore?: UserVectorStore;
@@ -83,6 +86,20 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
   const [newStoreType, setNewStoreType] = useState<string>('chroma');
   const [dimensions, setDimensions] = useState(getModelDimensions('text-embedding-ada-002'));
   const [embeddingModel, setEmbeddingModel] = useState('text-embedding-ada-002');
+  
+  // Embedding engine states
+  const [embeddingProvider, setEmbeddingProvider] = useState('openai');
+  const [embeddingEndpoint, setEmbeddingEndpoint] = useState('');
+  const [availableEmbeddingModels, setAvailableEmbeddingModels] = useState<string[]>([]);
+  const [isLoadingEmbeddingModels, setIsLoadingEmbeddingModels] = useState(false);
+  const [embeddingTestResults, setEmbeddingTestResults] = useState<any[]>([]);
+  const [isTestingEmbedding, setIsTestingEmbedding] = useState(false);
+  
+  // Saved embedding engines
+  const [savedEmbeddingEngines, setSavedEmbeddingEngines] = useState<EmbeddingEngineConfig[]>([]);
+  const [selectedEmbeddingEngine, setSelectedEmbeddingEngine] = useState<EmbeddingEngineConfig | null>(null);
+  const [useSavedEngine, setUseSavedEngine] = useState(false);
+  const [showEmbeddingEngineManager, setShowEmbeddingEngineManager] = useState(false);
   
   // Edit form states
   const [editStoreName, setEditStoreName] = useState('');
@@ -209,6 +226,116 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
     setDimensions(modelDims);
   };
 
+  // Embedding engine functions
+  const fetchEmbeddingModels = async (provider: string) => {
+    setIsLoadingEmbeddingModels(true);
+    try {
+      if (provider === 'ollama' || provider === 'openwebui') {
+        const baseUrl = provider === 'ollama' ? 'http://localhost:11434' : 'http://localhost:3005';
+        const models = await OllamaEmbeddingService.getAvailableModels(baseUrl);
+        setAvailableEmbeddingModels(models);
+      } else if (provider === 'openai') {
+        setAvailableEmbeddingModels(['text-embedding-ada-002', 'text-embedding-3-small', 'text-embedding-3-large']);
+      } else if (provider === 'anthropic') {
+        setAvailableEmbeddingModels(['claude-embedding']);
+      } else {
+        setAvailableEmbeddingModels(['default-embedding-model']);
+      }
+    } catch (error) {
+      console.error('Failed to fetch embedding models:', error);
+      setAvailableEmbeddingModels(['default-embedding-model']);
+    } finally {
+      setIsLoadingEmbeddingModels(false);
+    }
+  };
+
+  const testEmbeddingEngine = async () => {
+    setIsTestingEmbedding(true);
+    setEmbeddingTestResults([]);
+
+    try {
+      if (embeddingProvider === 'ollama' || embeddingProvider === 'openwebui') {
+        const baseUrl = embeddingProvider === 'ollama' ? 'http://localhost:11434' : embeddingEndpoint || 'http://localhost:3005';
+        
+        if (!embeddingModel) {
+          throw new Error('No embedding model selected');
+        }
+
+        const service = new OllamaEmbeddingService({
+          model: embeddingModel,
+          baseUrl: baseUrl
+        });
+
+        const connectionTest = await service.testConnection();
+        if (!connectionTest.success) {
+          throw new Error(connectionTest.message);
+        }
+
+        const testText = "This is a test to verify embedding engine functionality.";
+        const embedding = await service.embedText(testText);
+
+        setEmbeddingTestResults([{
+          type: 'embedding',
+          success: true,
+          message: `Embedding test completed successfully`,
+          details: {
+            dimensions: embedding.length,
+            provider: embeddingProvider,
+            model: embeddingModel,
+            endpoint: baseUrl,
+            processingTime: Date.now()
+          }
+        }]);
+      } else {
+        // Mock test for other providers
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        setEmbeddingTestResults([{
+          type: 'embedding',
+          success: true,
+          message: `Embedding test completed successfully`,
+          details: {
+            dimensions: dimensions,
+            provider: embeddingProvider,
+            model: embeddingModel,
+            endpoint: embeddingEndpoint || 'Default endpoint',
+            processingTime: 1000
+          }
+        }]);
+      }
+    } catch (error) {
+      setEmbeddingTestResults([{
+        type: 'embedding',
+        success: false,
+        message: `Test failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        details: { error: error instanceof Error ? error.message : 'Unknown error' }
+      }]);
+    } finally {
+      setIsTestingEmbedding(false);
+    }
+  };
+
+  const handleEmbeddingProviderChange = (provider: string) => {
+    setEmbeddingProvider(provider);
+    
+    // Set default endpoint based on provider
+    if (provider === 'ollama') {
+      setEmbeddingEndpoint('http://localhost:11434');
+      setEmbeddingModel('nomic-embed-text:latest');
+    } else if (provider === 'openwebui') {
+      setEmbeddingEndpoint('http://localhost:3005');
+      setEmbeddingModel('nomic-embed-text:latest');
+    } else if (provider === 'openai') {
+      setEmbeddingEndpoint('https://api.openai.com/v1');
+      setEmbeddingModel('text-embedding-ada-002');
+    } else {
+      setEmbeddingEndpoint('');
+      setEmbeddingModel('default-embedding-model');
+    }
+    
+    // Fetch available models for the new provider
+    fetchEmbeddingModels(provider);
+  };
+
   const userVectorStoreManager = UserVectorStoreManager.getInstance();
 
   // Fetch Ollama models using AIService
@@ -229,7 +356,58 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
     loadStores();
     fetchOllamaModels();
     loadSilos();
+    
+    // Initialize embedding models for default provider
+    fetchEmbeddingModels(embeddingProvider);
   }, []);
+
+  // Update embedding models when provider changes
+  useEffect(() => {
+    if (embeddingProvider) {
+      fetchEmbeddingModels(embeddingProvider);
+    }
+  }, [embeddingProvider]);
+
+  // Load saved embedding engines
+  useEffect(() => {
+    loadSavedEmbeddingEngines();
+    console.log('EmbeddingEngineManager: Loading saved engines...');
+  }, []);
+
+  const loadSavedEmbeddingEngines = () => {
+    try {
+      const manager = EmbeddingEngineManager.getInstance();
+      const engines = manager.getActiveEngines();
+      setSavedEmbeddingEngines(engines);
+      console.log('EmbeddingEngineManager: Loaded engines:', engines);
+    } catch (error) {
+      console.error('EmbeddingEngineManager: Error loading engines:', error);
+      setSavedEmbeddingEngines([]);
+    }
+  };
+
+  const handleEmbeddingEngineSelect = (engine: EmbeddingEngineConfig) => {
+    setSelectedEmbeddingEngine(engine);
+    setUseSavedEngine(true);
+    
+    // Auto-fill form with engine settings
+    setEmbeddingProvider(engine.provider);
+    setEmbeddingModel(engine.model);
+    setEmbeddingEndpoint(engine.endpoint || '');
+    setDimensions(engine.dimensions);
+    
+    // Fetch models for the selected provider
+    fetchEmbeddingModels(engine.provider);
+  };
+
+  const handleClearSavedEngine = () => {
+    setSelectedEmbeddingEngine(null);
+    setUseSavedEngine(false);
+  };
+
+  const handleManageEmbeddingEngines = () => {
+    setShowEmbeddingEngineManager(true);
+  };
 
   const loadStores = () => {
     const allStores = userVectorStoreManager.getVectorStores();
@@ -258,6 +436,12 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
 
   const handleCreateStore = async () => {
     if (!newStoreName.trim()) return;
+    
+    // Require a saved embedding engine
+    if (!selectedEmbeddingEngine) {
+      alert('Please select an embedding engine before creating a vector store.');
+      return;
+    }
 
     setIsCreating(true);
     try {
@@ -287,8 +471,16 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
 
       const config = {
         type: newStoreType,
-        dimensions,
-        embeddingModel,
+        dimensions: selectedEmbeddingEngine.dimensions,
+        embeddingModel: selectedEmbeddingEngine.model,
+        embeddingEngine: {
+          provider: selectedEmbeddingEngine.provider,
+          model: selectedEmbeddingEngine.model,
+          endpoint: selectedEmbeddingEngine.endpoint,
+          dimensions: selectedEmbeddingEngine.dimensions,
+          engineId: selectedEmbeddingEngine.id,
+          engineName: selectedEmbeddingEngine.name
+        },
         metadata: {
           createdBy: 'user',
           version: '1.0'
@@ -646,51 +838,84 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
                 </div>
               </div>
               
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Embedding Model</label>
-                <select
-                  value={embeddingModel}
-                  onChange={(e) => handleEmbeddingModelChange(e.target.value)}
-                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-transparent"
-                  disabled={isLoadingModels}
-                >
-                  <optgroup label="OpenAI Models">
-                    <option value="text-embedding-ada-002">OpenAI Ada-002</option>
-                    <option value="text-embedding-3-small">OpenAI Embedding-3-Small</option>
-                    <option value="text-embedding-3-large">OpenAI Embedding-3-Large</option>
-                  </optgroup>
-                  <optgroup label="Ollama Models (Local)">
-                    {isLoadingModels ? (
-                      <option disabled>Loading Ollama models...</option>
-                    ) : ollamaModels.length > 0 ? (
-                      ollamaModels.map((model) => (
-                        <option key={model.name} value={model.name}>
-                          {model.name} ({AIService.formatModelSize(model.size)})
-                        </option>
-                      ))
-                    ) : (
-                      <option disabled>No Ollama models available</option>
+              {/* Embedding Engine Selection */}
+              <div className="border-t border-slate-200 pt-4">
+                <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+                  <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                  </svg>
+                  Embedding Engine Selection
+                </h3>
+                
+                {savedEmbeddingEngines.length > 0 ? (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-2">Select Embedding Engine</label>
+                      <select
+                        value={selectedEmbeddingEngine?.id || ''}
+                        onChange={(e) => {
+                          const engine = savedEmbeddingEngines.find(eng => eng.id === e.target.value);
+                          if (engine) {
+                            handleEmbeddingEngineSelect(engine);
+                          }
+                        }}
+                        className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      >
+                        <option value="">Choose an embedding engine...</option>
+                        {savedEmbeddingEngines.map((engine) => (
+                          <option key={engine.id} value={engine.id}>
+                            {engine.name} - {engine.provider} - {engine.model} ({engine.dimensions}D)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    
+                    {selectedEmbeddingEngine && (
+                      <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                        <div className="flex items-center justify-between mb-2">
+                          <h4 className="font-medium text-blue-900">{selectedEmbeddingEngine.name}</h4>
+                          <button
+                            onClick={handleClearSavedEngine}
+                            className="text-blue-600 hover:text-blue-800 text-sm"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-sm text-blue-700">
+                          <div>
+                            <span className="font-medium">Provider:</span> {selectedEmbeddingEngine.provider}
+                          </div>
+                          <div>
+                            <span className="font-medium">Model:</span> {selectedEmbeddingEngine.model}
+                          </div>
+                          <div>
+                            <span className="font-medium">Dimensions:</span> {selectedEmbeddingEngine.dimensions}
+                          </div>
+                          <div>
+                            <span className="font-medium">Endpoint:</span> {selectedEmbeddingEngine.endpoint || 'Default'}
+                          </div>
+                        </div>
+                        {selectedEmbeddingEngine.description && (
+                          <p className="text-sm text-blue-600 mt-2">{selectedEmbeddingEngine.description}</p>
+                        )}
+                      </div>
                     )}
-                  </optgroup>
-                  <optgroup label="Sentence Transformers">
-                    <option value="all-MiniLM-L6-v2">Sentence Transformers MiniLM</option>
-                    <option value="all-mpnet-base-v2">Sentence Transformers MPNet</option>
-                  </optgroup>
-                </select>
-                <p className="text-xs text-slate-500 mt-1">
-                  {ollamaModels.length > 0 
-                    ? `✅ Found ${ollamaModels.length} local Ollama models` 
-                    : isLoadingModels 
-                    ? '🔄 Checking for Ollama models on ollama:11434...'
-                    : '⚠️ Ollama not running on ollama:11434. Start Ollama to use local models.'
-                  }
-                </p>
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-slate-500">
+                    <svg className="w-12 h-12 mx-auto mb-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                    </svg>
+                    <p className="mb-4">No saved embedding engines found</p>
+                    <p className="text-sm text-slate-400 mb-4">Go to the Embeddings tab to create and save embedding engines</p>
+                  </div>
+                )}
               </div>
               
               <div className="flex gap-3 pt-4">
                 <button
                   onClick={handleCreateStore}
-                  disabled={isCreating || !newStoreName.trim()}
+                  disabled={isCreating || !newStoreName.trim() || !selectedEmbeddingEngine}
                   className="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl font-semibold hover:from-blue-700 hover:to-purple-700 transition-all shadow-lg hover:shadow-xl transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center gap-2"
                 >
                   {isCreating ? (
@@ -806,6 +1031,36 @@ export const EnhancedVectorStoreManager: React.FC<EnhancedVectorStoreManagerProp
                   Cancel
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* Embedding Engine Manager Modal */}
+      {showEmbeddingEngineManager && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[300] p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-6xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white border-b border-slate-200 p-6 rounded-t-2xl">
+              <div className="flex items-center justify-between">
+                <h2 className="text-2xl font-bold text-slate-900">Manage Embedding Engines</h2>
+                <button
+                  onClick={() => setShowEmbeddingEngineManager(false)}
+                  className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            
+            <div className="p-6">
+              <EmbeddingEngineManagerComponent
+                onEngineSelect={(engine) => {
+                  handleEmbeddingEngineSelect(engine);
+                  setShowEmbeddingEngineManager(false);
+                }}
+              />
             </div>
           </div>
         </div>

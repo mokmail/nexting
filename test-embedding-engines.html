@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Embedding Engine Manager</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <h1>Embedding Engine Manager Test</h1>
+    
+    <div class="test-section">
+        <h2>Test 1: Check if EmbeddingEngineManager loads</h2>
+        <button onclick="testManagerLoad()">Test Manager Load</button>
+        <div id="test1-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 2: Check default engines</h2>
+        <button onclick="testDefaultEngines()">Test Default Engines</button>
+        <div id="test2-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 3: Create a test engine</h2>
+        <button onclick="testCreateEngine()">Create Test Engine</button>
+        <div id="test3-result"></div>
+    </div>
+
+    <script>
+        // Import the EmbeddingEngineManager (this would normally be done in the app)
+        // For testing purposes, let's simulate the manager
+        
+        function testManagerLoad() {
+            try {
+                // This would normally be: const manager = EmbeddingEngineManager.getInstance();
+                // For testing, let's check if the class exists
+                console.log('Testing EmbeddingEngineManager...');
+                
+                // Check localStorage for existing engines
+                const stored = localStorage.getItem('embedding_engines');
+                if (stored) {
+                    const engines = JSON.parse(stored);
+                    document.getElementById('test1-result').innerHTML = 
+                        `<span class="success">✅ Found ${engines.length} engines in localStorage</span>`;
+                    console.log('Found engines:', engines);
+                } else {
+                    document.getElementById('test1-result').innerHTML = 
+                        `<span class="error">❌ No engines found in localStorage</span>`;
+                }
+            } catch (error) {
+                document.getElementById('test1-result').innerHTML = 
+                    `<span class="error">❌ Error: ${error.message}</span>`;
+            }
+        }
+        
+        function testDefaultEngines() {
+            try {
+                const stored = localStorage.getItem('embedding_engines');
+                if (stored) {
+                    const engines = JSON.parse(stored);
+                    const defaultEngines = engines.filter(e => 
+                        e.id.includes('openai-ada-002') || 
+                        e.id.includes('ollama-nomic') || 
+                        e.id.includes('openwebui-nomic')
+                    );
+                    
+                    document.getElementById('test2-result').innerHTML = 
+                        `<span class="success">✅ Found ${defaultEngines.length} default engines</span>`;
+                    console.log('Default engines:', defaultEngines);
+                } else {
+                    document.getElementById('test2-result').innerHTML = 
+                        `<span class="error">❌ No engines found</span>`;
+                }
+            } catch (error) {
+                document.getElementById('test2-result').innerHTML = 
+                    `<span class="error">❌ Error: ${error.message}</span>`;
+            }
+        }
+        
+        function testCreateEngine() {
+            try {
+                const testEngine = {
+                    id: 'test-engine-' + Date.now(),
+                    name: 'Test Embedding Engine',
+                    description: 'A test engine created via JavaScript',
+                    provider: 'openai',
+                    model: 'text-embedding-ada-002',
+                    endpoint: 'https://api.openai.com/v1',
+                    dimensions: 1536,
+                    isActive: true,
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+                
+                // Get existing engines
+                const stored = localStorage.getItem('embedding_engines');
+                let engines = stored ? JSON.parse(stored) : [];
+                
+                // Add test engine
+                engines.push(testEngine);
+                
+                // Save back to localStorage
+                localStorage.setItem('embedding_engines', JSON.stringify(engines));
+                
+                document.getElementById('test3-result').innerHTML = 
+                    `<span class="success">✅ Created test engine: ${testEngine.name}</span>`;
+                console.log('Created engine:', testEngine);
+                console.log('All engines:', engines);
+                
+            } catch (error) {
+                document.getElementById('test3-result').innerHTML = 
+                    `<span class="error">❌ Error: ${error.message}</span>`;
+            }
+        }
+        
+        // Auto-run test 1 on load
+        window.onload = function() {
+            testManagerLoad();
+        };
+    </script>
+</body>
+</html>
