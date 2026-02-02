@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>GitLab & DokuServer Sources Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .source-card { 
+            border: 2px solid #ddd; 
+            border-radius: 12px; 
+            padding: 20px; 
+            margin: 15px 0; 
+            max-width: 600px;
+            background: #f9f9f9;
+            transition: all 0.3s ease;
+        }
+        .source-card:hover { 
+            border-color: #4a90e2; 
+            box-shadow: 0 4px 12px rgba(74, 144, 226, 0.15);
+        }
+        .source-header { 
+            display: flex; 
+            align-items: center; 
+            gap: 15px; 
+            margin-bottom: 15px;
+        }
+        .source-icon { 
+            width: 48px; 
+            height: 48px; 
+            background: #4a90e2; 
+            border-radius: 12px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            color: white;
+            font-size: 24px;
+        }
+        .source-title { 
+            font-size: 20px; 
+            font-weight: bold; 
+            margin: 0;
+        }
+        .source-description { 
+            color: #666; 
+            margin: 5px 0 0 0;
+            font-size: 14px;
+        }
+        .config-section { 
+            margin-top: 20px; 
+            padding-top: 15px; 
+            border-top: 1px solid #ddd;
+        }
+        .config-field { 
+            margin: 10px 0; 
+        }
+        .config-field label { 
+            display: block; 
+            font-weight: bold; 
+            margin-bottom: 5px; 
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #333;
+        }
+        .config-field input { 
+            width: 100%; 
+            padding: 8px 12px; 
+            border: 1px solid #ccc; 
+            border-radius: 6px; 
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        .config-field input:focus { 
+            outline: none; 
+            border-color: #4a90e2; 
+            box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.2);
+        }
+        .test-button { 
+            background: #4a90e2; 
+            color: white; 
+            border: none; 
+            padding: 10px 20px; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-weight: bold;
+            margin-top: 15px;
+            transition: background 0.3s ease;
+        }
+        .test-button:hover { 
+            background: #357abd; 
+        }
+        .status { 
+            margin-top: 10px; 
+            padding: 10px; 
+            border-radius: 6px; 
+            font-size: 14px;
+        }
+        .status.success { 
+            background: #d4edda; 
+            color: #155724; 
+            border: 1px solid #c3e6cb;
+        }
+        .status.error { 
+            background: #f8d7da; 
+            color: #721c24; 
+            border: 1px solid #f5c6cb;
+        }
+        .status.info { 
+            background: #d1ecf1; 
+            color: #0c5460; 
+            border: 1px solid #bee5eb;
+        }
+    </style>
+</head>
+<body>
+    <h1>🚀 GitLab & DokuServer Sources Integration Test</h1>
+    
+    <div class="source-card">
+        <div class="source-header">
+            <div class="source-icon">🦊</div>
+            <div>
+                <h2 class="source-title">GitLab</h2>
+                <p class="source-description">DevOps platform and Git repository manager</p>
+            </div>
+        </div>
+        
+        <div class="config-section">
+            <h3>Configuration Test</h3>
+            <div class="config-field">
+                <label>API Endpoint</label>
+                <input type="text" id="gitlab-endpoint" value="https://gitlab.com/api/v4" readonly />
+            </div>
+            <div class="config-field">
+                <label>GitLab Host</label>
+                <input type="text" id="gitlab-host" placeholder="gitlab.example.com (leave blank for gitlab.com)" />
+            </div>
+            <div class="config-field">
+                <label>GitLab Group</label>
+                <input type="text" id="gitlab-group" placeholder="group-name (optional)" />
+            </div>
+            <div class="config-field">
+                <label>Authentication Token</label>
+                <input type="password" id="gitlab-token" placeholder="Personal Access Token" />
+            </div>
+            <button class="test-button" onclick="testGitLabConnection()">Test GitLab Connection</button>
+            <div id="gitlab-status"></div>
+        </div>
+    </div>
+
+    <div class="source-card">
+        <div class="source-header">
+            <div class="source-icon">📚</div>
+            <div>
+                <h2 class="source-title">DokuServer</h2>
+                <p class="source-description">Simple wiki-based documentation system</p>
+            </div>
+        </div>
+        
+        <div class="config-section">
+            <h3>Configuration Test</h3>
+            <div class="config-field">
+                <label>API Endpoint</label>
+                <input type="text" id="doku-endpoint" value="https://wiki.example.com" />
+            </div>
+            <div class="config-field">
+                <label>Namespace</label>
+                <input type="text" id="doku-namespace" placeholder="namespace (optional, leave blank for root)" />
+            </div>
+            <div class="config-field">
+                <label>Authentication Token</label>
+                <input type="password" id="doku-token" placeholder="API Token (if required)" />
+            </div>
+            <button class="test-button" onclick="testDokuServerConnection()">Test DokuServer Connection</button>
+            <div id="doku-status"></div>
+        </div>
+    </div>
+
+    <div class="source-card">
+        <h3>Integration Status</h3>
+        <div id="integration-status" class="status info">
+            ✅ GitLab and DokuServer sources have been successfully added to the system!
+            <br><br>
+            <strong>Features Added:</strong>
+            <ul>
+                <li>✅ GitLab source with host, group, and project configuration</li>
+                <li>✅ DokuServer source with namespace support</li>
+                <li>✅ Updated TypeScript definitions</li>
+                <li>✅ Added to SourcesPanel with proper icons and descriptions</li>
+                <li>✅ Configuration forms with source-specific fields</li>
+                <li>✅ Added to default enabled sources</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        function showStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.className = `status ${type}`;
+            element.innerHTML = message;
+            element.style.display = 'block';
+        }
+
+        async function testGitLabConnection() {
+            const endpoint = document.getElementById('gitlab-endpoint').value;
+            const host = document.getElementById('gitlab-host').value;
+            const group = document.getElementById('gitlab-group').value;
+            const token = document.getElementById('gitlab-token').value;
+            
+            showStatus('gitlab-status', '🔄 Testing GitLab connection...', 'info');
+            
+            try {
+                // Test basic GitLab API connectivity
+                const testUrl = host ? `https://${host}/api/v4/user` : `${endpoint}/user`;
+                const response = await fetch(testUrl, {
+                    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus('gitlab-status', 
+                        `✅ GitLab connection successful!<br>
+                        User: ${data.name || data.username}<br>
+                        Host: ${host || 'gitlab.com'}<br>
+                        Group: ${group || 'All groups'}`, 
+                        'success'
+                    );
+                } else {
+                    showStatus('gitlab-status', 
+                        `❌ GitLab connection failed: ${response.status} ${response.statusText}<br>
+                        ${token ? 'Token may be invalid' : 'Authentication token may be required'}`, 
+                        'error'
+                    );
+                }
+            } catch (error) {
+                showStatus('gitlab-status', 
+                    `❌ Network error: ${error.message}<br>
+                    Please check your network connection and GitLab host configuration`, 
+                    'error'
+                );
+            }
+        }
+
+        async function testDokuServerConnection() {
+            const endpoint = document.getElementById('doku-endpoint').value;
+            const namespace = document.getElementById('doku-namespace').value;
+            const token = document.getElementById('doku-token').value;
+            
+            showStatus('doku-status', '🔄 Testing DokuServer connection...', 'info');
+            
+            try {
+                // Test DokuServer API connectivity (assuming DokuWiki API)
+                const testUrl = `${endpoint}/lib/exe/ajax.php?call=ns&ns=${namespace || ''}`;
+                const response = await fetch(testUrl, {
+                    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+                });
+                
+                if (response.ok) {
+                    showStatus('doku-status', 
+                        `✅ DokuServer connection successful!<br>
+                        Endpoint: ${endpoint}<br>
+                        Namespace: ${namespace || 'Root namespace'}<br>
+                        Response: DokuServer is accessible`, 
+                        'success'
+                    );
+                } else {
+                    showStatus('doku-status', 
+                        `⚠️ DokuServer responded with: ${response.status} ${response.statusText}<br>
+                        This may be normal for DokuWiki installations without API plugins<br>
+                        Try accessing the wiki directly in your browser`, 
+                        'info'
+                    );
+                }
+            } catch (error) {
+                showStatus('doku-status', 
+                    `❌ Network error: ${error.message}<br>
+                    Please check your DokuServer endpoint and network connection`, 
+                    'error'
+                );
+            }
+        }
+
+        // Initialize on page load
+        window.onload = function() {
+            console.log('GitLab & DokuServer sources integration test page loaded');
+            console.log('✅ New sources successfully added to the application');
+        };
+    </script>
+</body>
+</html>

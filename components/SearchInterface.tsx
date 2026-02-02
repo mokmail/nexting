@@ -105,10 +105,41 @@ export const SearchInterface: React.FC<SearchInterfaceProps> = ({ enabledSources
   const generateQueryEmbedding = async (query: string): Promise<number[]> => {
     try {
       if (AIService.isLocalProvider(user.preferences.aiProvider) && user.preferences.embeddingModel !== 'text-embedding-004') {
-        // Use Ollama for query embedding
-        const response = await fetch(`${user.preferences.aiEndpoint}/api/embeddings`, {
+        // Use proxy endpoint for embedding generation based on assigned AI provider
+        let proxyEndpoint = '';
+        
+        if (user.preferences.aiProvider === 'openwebui') {
+          // Use OpenWebUI for embeddings (respect assigned provider)
+          proxyEndpoint = '/api/openwebui/api/embeddings';
+        } else if (user.preferences.aiProvider === 'ollama') {
+          // Use Ollama for embeddings
+          proxyEndpoint = '/api/ollama/api/embeddings';
+        } else if (user.preferences.aiProvider === 'anthropic') {
+          // Anthropic doesn't have embeddings, fallback to OpenAI compatible
+          proxyEndpoint = '/api/openai/v1/embeddings';
+        } else if (user.preferences.aiProvider === 'openai') {
+          // Use OpenAI embeddings
+          proxyEndpoint = '/api/openai/v1/embeddings';
+        } else {
+          // Fallback to direct endpoint for other providers
+          proxyEndpoint = `${user.preferences.aiEndpoint}/api/embeddings`;
+        }
+        
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        
+        // Add API key for OpenWebUI (only if using OpenWebUI endpoint directly)
+        if (user.preferences.aiProvider === 'openwebui' && proxyEndpoint.includes('openwebui')) {
+          const apiKey = localStorage.getItem('userPreferences') ? 
+            JSON.parse(localStorage.getItem('userPreferences') || '{}').openWebUiApiKey : 
+            null;
+          if (apiKey) {
+            headers['Authorization'] = `Bearer ${apiKey}`;
+          }
+        }
+        
+        const response = await fetch(proxyEndpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             model: user.preferences.embeddingModel,
             prompt: query
@@ -118,6 +149,33 @@ export const SearchInterface: React.FC<SearchInterfaceProps> = ({ enabledSources
         if (response.ok) {
           const data = await response.json();
           return data.embedding;
+        } else {
+          console.warn(`Embedding API responded with ${response.status}: ${response.statusText}`);
+          
+          // Smart fallback: If assigned provider fails, try Ollama as fallback
+          if (user.preferences.aiProvider !== 'ollama') {
+            console.log(`Assigned provider (${user.preferences.aiProvider}) failed, trying Ollama fallback...`);
+            try {
+              const ollamaResponse = await fetch('/api/ollama/api/embeddings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  model: user.preferences.embeddingModel,
+                  prompt: query
+                })
+              });
+              
+              if (ollamaResponse.ok) {
+                const ollamaData = await ollamaResponse.json();
+                console.log('✅ Ollama fallback successful');
+                return ollamaData.embedding;
+              } else {
+                console.warn(`Ollama fallback also failed: ${ollamaResponse.status}`);
+              }
+            } catch (fallbackError) {
+              console.warn(`Ollama fallback error:`, fallbackError);
+            }
+          }
         }
       }
       
@@ -607,7 +665,14 @@ export const SearchInterface: React.FC<SearchInterfaceProps> = ({ enabledSources
                         setDiagLoading(true);
                         setDiagReport(null);
                         try {
-                          const r = await AIService.diagnoseOllama(result.model, user.preferences.aiEndpoint);
+                          // Use proxy endpoint for diagnosis
+                          let diagnosticEndpoint = user.preferences.aiEndpoint;
+                          if (user.preferences.aiProvider === 'openwebui') {
+                            diagnosticEndpoint = '/api/openwebui';
+                          } else if (user.preferences.aiProvider === 'ollama') {
+                            diagnosticEndpoint = '/api/ollama';
+                          }
+                          const r = await AIService.diagnoseOllama(result.model, diagnosticEndpoint);
                           setDiagReport(r);
                         } catch (err: any) {
                           setDiagReport({ error: err?.message || String(err) });

@@ -21,7 +21,9 @@ import {
   Upload, 
   CheckCircle, 
   XCircle, 
-  Loader2 
+  Loader2,
+  GitBranch,
+  BookOpen
 } from 'lucide-react';
 
 interface SourcesPanelProps {
@@ -43,22 +45,44 @@ const DEFAULT_CONFIGS: Record<SourceType, SourceConfiguration> = {
     githubRepos: [],
     isEmbeddingEnabled: true
   },
+  GitLab: {
+    sourceType: 'GitLab',
+    endpoint: 'https://gitlab.com/api/v4',
+    authToken: '',
+    syncFrequency: 'manual',
+    indexingDepth: 2,
+    gitlabHost: '',
+    gitlabGroup: '',
+    gitlabProjects: [],
+    isEmbeddingEnabled: true
+  },
   Slack: { sourceType: 'Slack', endpoint: 'https://slack.com/api', authToken: '', syncFrequency: 'hourly', indexingDepth: 1, isEmbeddingEnabled: false },
   InternalWiki: { sourceType: 'InternalWiki', endpoint: 'https://wiki.internal.cio', authToken: '', syncFrequency: 'daily', indexingDepth: 10, isEmbeddingEnabled: true },
+  DokuServer: {
+    sourceType: 'DokuServer',
+    endpoint: 'https://wiki.example.com',
+    authToken: '',
+    syncFrequency: 'daily',
+    indexingDepth: 5,
+    dokuNamespace: '',
+    isEmbeddingEnabled: true
+  },
   PDF: { sourceType: 'PDF', endpoint: 's3://cio-docs/archives', authToken: '', syncFrequency: 'weekly', indexingDepth: 1, isEmbeddingEnabled: true },
   LocalFiles: { sourceType: 'LocalFiles', endpoint: '', authToken: '', syncFrequency: 'manual', indexingDepth: 1, isEmbeddingEnabled: true }
 };
 
 export const SourcesPanel: React.FC<SourcesPanelProps> = ({ enabledSources, setEnabledSources, userPrefs }) => {
-  const allSources: SourceType[] = ['SharePoint', 'Confluence', 'GitHub', 'Slack', 'InternalWiki', 'PDF', 'LocalFiles'];
+  const allSources: SourceType[] = ['SharePoint', 'Confluence', 'GitHub', 'GitLab', 'Slack', 'InternalWiki', 'DokuServer', 'PDF', 'LocalFiles'];
   
   const getSourceIcon = (source: SourceType) => {
     const iconMap: Record<SourceType, React.ReactNode> = {
       SharePoint: <Building className="w-6 h-6" />,
       Confluence: <FileText className="w-6 h-6" />,
       GitHub: <Github className="w-6 h-6" />,
+      GitLab: <GitBranch className="w-6 h-6" />,
       Slack: <MessageSquare className="w-6 h-6" />,
       InternalWiki: <Globe className="w-6 h-6" />,
+      DokuServer: <BookOpen className="w-6 h-6" />,
       PDF: <File className="w-6 h-6" />,
       LocalFiles: <FolderOpen className="w-6 h-6" />
     };
@@ -70,8 +94,10 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({ enabledSources, setE
       SharePoint: 'Enterprise document management',
       Confluence: 'Team collaboration wiki',
       GitHub: 'Code repository hosting',
+      GitLab: 'DevOps platform and Git repository manager',
       Slack: 'Team communication',
       InternalWiki: 'Internal knowledge base',
+      DokuServer: 'Simple wiki-based documentation system',
       PDF: 'Document archives',
       LocalFiles: 'Local document uploads'
     };
@@ -542,6 +568,55 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({ enabledSources, setE
                                 [source]: { ...prev[source], endpoint: e.target.value }
                               }))}
                               placeholder="Enter API endpoint"
+                              className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm"
+                            />
+                          </div>
+                        )}
+
+                        {/* GitLab Specific Configuration */}
+                        {source === 'GitLab' && (
+                          <>
+                            <div className="space-y-2">
+                              <label className="text-xs font-medium text-slate-700">GitLab Host</label>
+                              <input
+                                type="text"
+                                value={configs[source]?.gitlabHost || ''}
+                                onChange={(e) => setConfigs(prev => ({
+                                  ...prev,
+                                  [source]: { ...prev[source], gitlabHost: e.target.value }
+                                }))}
+                                placeholder="gitlab.example.com (leave blank for gitlab.com)"
+                                className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <label className="text-xs font-medium text-slate-700">GitLab Group</label>
+                              <input
+                                type="text"
+                                value={configs[source]?.gitlabGroup || ''}
+                                onChange={(e) => setConfigs(prev => ({
+                                  ...prev,
+                                  [source]: { ...prev[source], gitlabGroup: e.target.value }
+                                }))}
+                                placeholder="group-name (optional)"
+                                className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm"
+                              />
+                            </div>
+                          </>
+                        )}
+
+                        {/* DokuServer Specific Configuration */}
+                        {source === 'DokuServer' && (
+                          <div className="space-y-2">
+                            <label className="text-xs font-medium text-slate-700">Namespace</label>
+                            <input
+                              type="text"
+                              value={configs[source]?.dokuNamespace || ''}
+                              onChange={(e) => setConfigs(prev => ({
+                                ...prev,
+                                [source]: { ...prev[source], dokuNamespace: e.target.value }
+                              }))}
+                              placeholder="namespace (optional, leave blank for root)"
                               className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm"
                             />
                           </div>

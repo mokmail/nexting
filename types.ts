@@ -1,5 +1,5 @@
 
-export type SourceType = 'SharePoint' | 'Confluence' | 'GitHub' | 'Slack' | 'InternalWiki' | 'PDF' | 'LocalFiles';
+export type SourceType = 'SharePoint' | 'Confluence' | 'GitHub' | 'GitLab' | 'Slack' | 'InternalWiki' | 'DokuServer' | 'PDF' | 'LocalFiles';
 
 export type VectorStoreType = 
   | 'indexeddb'           
@@ -137,6 +137,10 @@ export interface SourceConfiguration {
   lastIndexed?: string;
   githubOwner?: string;
   githubRepos?: string[];
+  gitlabHost?: string;
+  gitlabGroup?: string;
+  gitlabProjects?: string[];
+  dokuNamespace?: string;
   isEmbeddingEnabled: boolean;
   localFiles?: File[]; // Support for holding file references during the session
 }

@@ -23,10 +23,10 @@ const INITIAL_USER: UserProfile = {
     language: 'English',
     favoriteSources: ['SharePoint', 'GitHub', 'InternalWiki'],
     aiProvider: 'openwebui',
-    aiModel: 'llama3.2:latest',
+    aiModel: 'bev-ai',
     aiEndpoint: 'http://localhost:3005',
     masterColor: '#475569', // Slate-600
-    embeddingModel: 'Xenova/all-MiniLM-L6-v2'
+    embeddingModel: 'nomic-embed-text:latest'
   }
 };
 
@@ -81,19 +81,27 @@ const App: React.FC = () => {
   useEffect(() => {
     const loadSharedConfig = async () => {
       try {
-        const res = await fetch('/config/ai-engine.json', { cache: 'no-store' });
+        const res = await fetch('./ai-engine-config.json', { cache: 'no-store' });
         if (!res.ok) return;
         const cfg = await res.json();
-        if (cfg) {
-          setUser(prev => ({ ...prev, preferences: { ...prev.preferences, ...cfg } }));
+        if (cfg && cfg.globalSettings) {
+          setUser(prev => ({ 
+            ...prev, 
+            preferences: { 
+              ...prev.preferences, 
+              aiProvider: cfg.globalSettings.defaultAIProvider,
+              aiModel: cfg.globalSettings.defaultAIModel,
+              embeddingModel: cfg.globalSettings.defaultEmbeddingModel
+            } 
+          }));
         }
       } catch (e) {
-        // ignore if file not present or fetch fails in dev
+        console.log('Could not load AI engine config from file');
       }
     };
     loadSharedConfig();
   }, []);
-  const [enabledSources, setEnabledSources] = useState<SourceType[]>(['SharePoint', 'Confluence', 'GitHub', 'Slack', 'InternalWiki', 'PDF', 'LocalFiles']);
+  const [enabledSources, setEnabledSources] = useState<SourceType[]>(['SharePoint', 'Confluence', 'GitHub', 'GitLab', 'Slack', 'InternalWiki', 'DokuServer', 'PDF', 'LocalFiles']);
   const [useAISearch, setUseAISearch] = useState(true);
 
   useEffect(() => {
@@ -114,6 +122,15 @@ const App: React.FC = () => {
       // ignore storage errors
     }
   }, [activeTab]);
+
+  // Persist user preferences whenever they change
+  useEffect(() => {
+    try {
+      localStorage.setItem('userPreferences', JSON.stringify(user.preferences));
+    } catch (e) {
+      // ignore storage errors
+    }
+  }, [user.preferences]);
 
   // Dynamic style injection to support Master Color across all components
   const dynamicStyles = useMemo(() => {

@@ -75,51 +75,14 @@ const AI_PROVIDERS: AIProvider[] = [
   {
     id: 'ollama',
     name: 'Ollama',
-    embeddingModels: [
-      {
-        id: 'nomic-embed-text',
-        name: 'nomic-embed-text',
-        dimensions: 768,
-        maxTokens: 2048,
-        description: 'General purpose local embedding model'
-      },
-      {
-        id: 'all-minilm',
-        name: 'all-minilm',
-        dimensions: 384,
-        maxTokens: 512,
-        description: 'Compact, fast embedding model'
-      },
-      {
-        id: 'mxbai-embed-large',
-        name: 'mxbai-embed-large',
-        dimensions: 1024,
-        maxTokens: 512,
-        description: 'Large local embedding model'
-      }
-    ],
+    embeddingModels: [], // Will be populated dynamically from API
     requiresAuth: false,
     baseUrl: 'http://localhost:11434'
   },
   {
     id: 'openwebui',
     name: 'OpenWebUI',
-    embeddingModels: [
-      {
-        id: 'text-embedding-ada-002',
-        name: 'text-embedding-ada-002',
-        dimensions: 1536,
-        maxTokens: 8191,
-        description: 'OpenAI embedding via OpenWebUI'
-      },
-      {
-        id: 'nomic-embed-text',
-        name: 'nomic-embed-text',
-        dimensions: 768,
-        maxTokens: 2048,
-        description: 'Local embedding via OpenWebUI'
-      }
-    ],
+    embeddingModels: [], // Will be populated dynamically from Ollama via OpenWebUI
     requiresAuth: false,
     baseUrl: 'http://localhost:3000'
   },
@@ -162,6 +125,99 @@ export const EmbeddingEngineConfig: React.FC<EmbeddingEngineConfigProps> = ({
   const [selectedProvider, setSelectedProvider] = useState<string>(aiProvider || 'local');
   const [availableModels, setAvailableModels] = useState<ModelInfo[]>([]);
   const [providerStatus, setProviderStatus] = useState<Record<string, 'connected' | 'disconnected' | 'testing'>>({});
+  const [isLoadingModels, setIsLoadingModels] = useState(false);
+
+  // Function to fetch embedding models from Ollama API
+  const fetchOllamaEmbeddingModels = async (): Promise<ModelInfo[]> => {
+    try {
+      setIsLoadingModels(true);
+      console.log('Fetching embedding models from Ollama...');
+      
+      const response = await fetch('/api/ollama/api/tags', {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch models: ${response.status} ${response.statusText}`);
+      }
+      
+      const data = await response.json();
+      const allModels = data.models || [];
+      
+      // Filter for embedding models and extract relevant info
+      const embeddingModels = allModels
+        .filter((model: any) => {
+          const name = model.name.toLowerCase();
+          return name.includes('embed') || 
+                 name.includes('minilm') || 
+                 name.includes('arctic') || 
+                 name.includes('mxbai') ||
+                 name.includes('embedding');
+        })
+        .map((model: any): ModelInfo => {
+          const name = model.name;
+          let dimensions = 768; // Default
+          let maxTokens = 2048; // Default
+          let description = 'Local embedding model';
+          
+          // Estimate dimensions based on model name
+          if (name.includes('minilm') || name.includes('all-minilm')) {
+            dimensions = 384;
+            description = 'Compact, fast embedding model';
+          } else if (name.includes('arctic')) {
+            dimensions = 1024;
+            description = 'High-quality embedding model';
+          } else if (name.includes('mxbai-embed-large')) {
+            dimensions = 1024;
+            description = 'Large local embedding model';
+          } else if (name.includes('nomic-embed-text')) {
+            dimensions = 768;
+            description = 'General purpose local embedding model';
+          } else if (name.includes('embeddinggemma')) {
+            dimensions = 768;
+            description = 'Gemma-based embedding model';
+          }
+          
+          return {
+            id: name,
+            name: name,
+            dimensions,
+            maxTokens,
+            description
+          };
+        });
+      
+      console.log(`Found ${embeddingModels.length} embedding models:`, embeddingModels);
+      return embeddingModels;
+      
+    } catch (error) {
+      console.error('Error fetching Ollama embedding models:', error);
+      return [];
+    } finally {
+      setIsLoadingModels(false);
+    }
+  };
+
+  // Function to update AI providers with dynamic models
+  const updateAIProvidersWithDynamicModels = async () => {
+    // Fetch Ollama models
+    const ollamaModels = await fetchOllamaEmbeddingModels();
+    
+    // Update Ollama provider
+    const ollamaProvider = AI_PROVIDERS.find(p => p.id === 'ollama');
+    if (ollamaProvider) {
+      ollamaProvider.embeddingModels = ollamaModels;
+    }
+    
+    // Update OpenWebUI provider (uses same models as Ollama)
+    const openwebuiProvider = AI_PROVIDERS.find(p => p.id === 'openwebui');
+    if (openwebuiProvider) {
+      openwebuiProvider.embeddingModels = ollamaModels;
+    }
+    
+    console.log('Updated AI providers with dynamic models');
+  };
 
   // Filter AI providers to only show activated ones
   const filteredProviders = AI_PROVIDERS.filter(provider => 
@@ -197,14 +253,7 @@ export const EmbeddingEngineConfig: React.FC<EmbeddingEngineConfigProps> = ({
         }));
       }
     } else {
-      // Clear models if provider is not active
       setAvailableModels([]);
-      setEmbeddingConfig(prev => ({
-        ...prev,
-        modelName: '',
-        dimensions: 0,
-        maxTokens: 0
-      }));
     }
   }, [selectedProvider, activeProviders]);
 
@@ -534,9 +583,28 @@ export const EmbeddingEngineConfig: React.FC<EmbeddingEngineConfigProps> = ({
           {/* Available Models */}
           {availableModels.length > 0 ? (
             <div className="mb-6 p-4 bg-white rounded-lg border border-slate-200">
-              <h4 className="font-medium text-slate-800 mb-4">
-                Available Embedding Models ({availableModels.length})
-              </h4>
+              <div className="flex items-center justify-between mb-4">
+                <h4 className="font-medium text-slate-800">
+                  Available Embedding Models ({availableModels.length})
+                </h4>
+                <button
+                  onClick={updateAIProvidersWithDynamicModels}
+                  disabled={isLoadingModels}
+                  className="flex items-center gap-2 px-3 py-2 bg-green-500 text-white text-sm rounded-lg hover:bg-green-600 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors"
+                >
+                  {isLoadingModels ? (
+                    <>
+                      <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      Refreshing...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="w-3 h-3" />
+                      Refresh Models
+                    </>
+                  )}
+                </button>
+              </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {availableModels.map(model => (

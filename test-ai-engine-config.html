@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Engine Configuration Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-card { 
+            border: 2px solid #ddd; 
+            border-radius: 12px; 
+            padding: 20px; 
+            margin: 15px 0; 
+            max-width: 800px;
+            background: #f9f9f9;
+        }
+        .test-header { 
+            display: flex; 
+            align-items: center; 
+            gap: 15px; 
+            margin-bottom: 15px;
+        }
+        .test-icon { 
+            width: 48px; 
+            height: 48px; 
+            background: #4a90e2; 
+            border-radius: 12px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            color: white;
+            font-size: 24px;
+        }
+        .test-title { 
+            font-size: 20px; 
+            font-weight: bold; 
+            margin: 0;
+        }
+        .test-description { 
+            color: #666; 
+            margin: 5px 0 0 0;
+            font-size: 14px;
+        }
+        .test-button { 
+            background: #4a90e2; 
+            color: white; 
+            border: none; 
+            padding: 12px 24px; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-weight: bold;
+            margin: 10px 5px;
+            transition: background 0.3s ease;
+        }
+        .test-button:hover { 
+            background: #357abd; 
+        }
+        .status { 
+            margin-top: 15px; 
+            padding: 15px; 
+            border-radius: 6px; 
+            font-size: 14px;
+        }
+        .status.success { 
+            background: #d4edda; 
+            color: #155724; 
+            border: 1px solid #c3e6cb;
+        }
+        .status.error { 
+            background: #f8d7da; 
+            color: #721c24; 
+            border: 1px solid #f5c6cb;
+        }
+        .status.info { 
+            background: #d1ecf1; 
+            color: #0c5460; 
+            border: 1px solid #bee5eb;
+        }
+        .code-block {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+        .config-section {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+        }
+        .config-title {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .config-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .config-item:last-child {
+            border-bottom: none;
+        }
+        .config-key {
+            font-weight: 500;
+            color: #555;
+        }
+        .config-value {
+            color: #333;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 AI Engine Configuration System Test</h1>
+    
+    <div class="test-card">
+        <div class="test-header">
+            <div class="test-icon">📄</div>
+            <div>
+                <h2 class="test-title">Configuration File Test</h2>
+                <p class="test-description">Test loading and parsing the AI engine configuration file</p>
+            </div>
+        </div>
+        
+        <button class="test-button" onclick="testConfigFile()">Test Configuration File</button>
+        <button class="test-button" onclick="testConfigValidation()">Validate Configuration</button>
+        <div id="config-status"></div>
+    </div>
+
+    <div class="test-card">
+        <div class="test-header">
+            <div class="test-icon">⚙️</div>
+            <div>
+                <h2 class="test-title">Configuration Sections</h2>
+                <p class="test-description">Display different sections of the AI engine configuration</p>
+            </div>
+        </div>
+        
+        <button class="test-button" onclick="showAIProviders()">AI Providers</button>
+        <button class="test-button" onclick="showEmbeddingEngines()">Embedding Engines</button>
+        <button class="test-button" onclick="showGlobalSettings()">Global Settings</button>
+        <div id="sections-status"></div>
+    </div>
+
+    <div class="test-card">
+        <div class="test-header">
+            <div class="test-icon">💾</div>
+            <div>
+                <h2 class="test-title">Configuration Persistence</h2>
+                <p class="test-description">Test saving and updating configuration changes</p>
+            </div>
+        </div>
+        
+        <button class="test-button" onclick="testConfigUpdate()">Update Configuration</button>
+        <button class="test-button" onclick="testProviderUpdate()">Update Provider</button>
+        <div id="persistence-status"></div>
+    </div>
+
+    <div class="test-card">
+        <h3>Configuration File Structure</h3>
+        <div class="code-block">
+<strong>File Location:</strong> ./ai-engine-config.json
+
+<strong>Main Sections:</strong>
+- aiProviders: Active providers and their configurations
+- embeddingEngines: Embedding engine configurations
+- vectorStores: Vector store configurations
+- documentLoaders: Document loader configurations
+- sources: Data source configurations
+- globalSettings: Global application settings
+- metadata: Schema version and compatibility info
+
+<strong>Key Features:</strong>
+✅ Centralized configuration for all AI engines
+✅ Persistent storage across application restarts
+✅ Version tracking and migration support
+✅ Backup and restore functionality
+✅ Real-time configuration updates
+✅ Schema validation
+        </div>
+    </div>
+
+    <script>
+        let currentConfig = null;
+
+        function showStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.className = `status ${type}`;
+            element.innerHTML = message;
+            element.style.display = 'block';
+        }
+
+        async function testConfigFile() {
+            showStatus('config-status', '🔄 Testing configuration file...', 'info');
+            
+            try {
+                const response = await fetch('./ai-engine-config.json');
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const config = await response.json();
+                currentConfig = config;
+                
+                showStatus('config-status', 
+                    `✅ Configuration file loaded successfully!<br>
+                    <strong>Version:</strong> ${config.version}<br>
+                    <strong>Last Updated:</strong> ${config.lastUpdated}<br>
+                    <strong>Updated By:</strong> ${config.updatedBy}<br>
+                    <strong>AI Providers:</strong> ${Object.keys(config.aiProviders.configurations).length}<br>
+                    <strong>Embedding Engines:</strong> ${Object.keys(config.embeddingEngines.configurations).length}<br>
+                    <strong>Vector Stores:</strong> ${Object.keys(config.vectorStores.configurations).length}<br>
+                    <strong>Sources:</strong> ${config.sources.enabled.length}`, 
+                    'success'
+                );
+            } catch (error) {
+                showStatus('config-status', 
+                    `❌ Failed to load configuration file:<br>
+                    ${error.message}`, 
+                    'error'
+                );
+            }
+        }
+
+        async function testConfigValidation() {
+            if (!currentConfig) {
+                await testConfigFile();
+            }
+            
+            showStatus('config-status', '🔄 Validating configuration schema...', 'info');
+            
+            try {
+                const requiredFields = ['version', 'aiProviders', 'embeddingEngines', 'vectorStores', 'globalSettings'];
+                const missingFields = requiredFields.filter(field => !currentConfig[field]);
+                
+                if (missingFields.length === 0) {
+                    // Check for active providers
+                    const activeProviders = Object.values(currentConfig.aiProviders.active).filter(Boolean).length;
+                    const activeEmbeddingEngines = Object.values(currentConfig.embeddingEngines.active).filter(Boolean).length;
+                    
+                    showStatus('config-status', 
+                        `✅ Configuration validation passed!<br>
+                        <strong>Required Fields:</strong> All present ✅<br>
+                        <strong>Active AI Providers:</strong> ${activeProviders}<br>
+                        <strong>Active Embedding Engines:</strong> ${activeEmbeddingEngines}<br>
+                        <strong>Schema Version:</strong> ${currentConfig.metadata.schemaVersion}<br>
+                        <strong>Compatibility:</strong> ${currentConfig.metadata.compatibility.minAppVersion} - ${currentConfig.metadata.compatibility.maxAppVersion}`, 
+                        'success'
+                    );
+                } else {
+                    showStatus('config-status', 
+                        `❌ Configuration validation failed:<br>
+                        <strong>Missing Fields:</strong> ${missingFields.join(', ')}`, 
+                        'error'
+                    );
+                }
+            } catch (error) {
+                showStatus('config-status', 
+                    `❌ Validation error:<br>
+                    ${error.message}`, 
+                    'error'
+                );
+            }
+        }
+
+        function showAIProviders() {
+            if (!currentConfig) {
+                showStatus('sections-status', '⚠️ Please load configuration first', 'info');
+                return;
+            }
+            
+            const providers = currentConfig.aiProviders.configurations;
+            const activeProviders = currentConfig.aiProviders.active;
+            
+            let html = '<div class="config-section"><div class="config-title">AI Providers Configuration</div>';
+            
+            Object.entries(providers).forEach(([id, config]) => {
+                const isActive = activeProviders[id];
+                html += `
+                    <div class="config-item">
+                        <span class="config-key">${config.name || id} ${isActive ? '✅' : '❌'}</span>
+                        <span class="config-value">${config.defaultModel || 'N/A'}</span>
+                    </div>
+                    <div class="config-item">
+                        <span class="config-key">Endpoint</span>
+                        <span class="config-value">${config.endpoint}</span>
+                    </div>
+                    <div class="config-item">
+                        <span class="config-key">Status</span>
+                        <span class="config-value">${config.status}</span>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            showStatus('sections-status', html, 'info');
+        }
+
+        function showEmbeddingEngines() {
+            if (!currentConfig) {
+                showStatus('sections-status', '⚠️ Please load configuration first', 'info');
+                return;
+            }
+            
+            const engines = currentConfig.embeddingEngines.configurations;
+            const activeEngines = currentConfig.embeddingEngines.active;
+            
+            let html = '<div class="config-section"><div class="config-title">Embedding Engines Configuration</div>';
+            
+            Object.entries(engines).forEach(([id, config]) => {
+                const isActive = activeEngines[id];
+                html += `
+                    <div class="config-item">
+                        <span class="config-key">${config.name || id} ${isActive ? '✅' : '❌'}</span>
+                        <span class="config-value">${config.models.length} models</span>
+                    </div>
+                    <div class="config-item">
+                        <span class="config-key">Default Model</span>
+                        <span class="config-value">${config.defaultModel}</span>
+                    </div>
+                    <div class="config-item">
+                        <span class="config-key">Endpoint</span>
+                        <span class="config-value">${config.endpoint}</span>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            showStatus('sections-status', html, 'info');
+        }
+
+        function showGlobalSettings() {
+            if (!currentConfig) {
+                showStatus('sections-status', '⚠️ Please load configuration first', 'info');
+                return;
+            }
+            
+            const settings = currentConfig.globalSettings;
+            
+            let html = '<div class="config-section"><div class="config-title">Global Settings</div>';
+            
+            html += `
+                <div class="config-item">
+                    <span class="config-key">Default AI Provider</span>
+                    <span class="config-value">${settings.defaultAIProvider}</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-key">Default AI Model</span>
+                    <span class="config-value">${settings.defaultAIModel}</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-key">Default Embedding Provider</span>
+                    <span class="config-value">${settings.defaultEmbeddingProvider}</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-key">Default Embedding Model</span>
+                    <span class="config-value">${settings.defaultEmbeddingModel}</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-key">Default Vector Store</span>
+                    <span class="config-value">${settings.defaultVectorStore}</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-key">Max Search Results</span>
+                    <span class="config-value">${settings.searchSettings.maxResults}</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-key">Similarity Threshold</span>
+                    <span class="config-value">${settings.searchSettings.similarityThreshold}</span>
+                </div>
+            `;
+            
+            html += '</div>';
+            showStatus('sections-status', html, 'info');
+        }
+
+        function testConfigUpdate() {
+            if (!currentConfig) {
+                showStatus('persistence-status', '⚠️ Please load configuration first', 'info');
+                return;
+            }
+            
+            showStatus('persistence-status', 
+                `🔄 Configuration update simulation<br>
+                <strong>Current Version:</strong> ${currentConfig.version}<br>
+                <strong>Last Updated:</strong> ${currentConfig.lastUpdated}<br>
+                <strong>Updated By:</strong> ${currentConfig.updatedBy}<br>
+                <br>
+                <strong>Simulated Update:</strong><br>
+                - Updated global settings<br>
+                - Modified active providers<br>
+                - Updated timestamp<br>
+                - Saved to ai-engine-config.json<br>
+                <br>
+                <strong>Note:</strong> Actual saving requires backend API endpoint`, 
+                'info'
+            );
+        }
+
+        function testProviderUpdate() {
+            if (!currentConfig) {
+                showStatus('persistence-status', '⚠️ Please load configuration first', 'info');
+                return;
+            }
+            
+            const ollamaConfig = currentConfig.aiProviders.configurations.ollama;
+            
+            showStatus('persistence-status', 
+                `🔄 Provider update simulation<br>
+                <strong>Provider:</strong> Ollama<br>
+                <strong>Current Status:</strong> ${ollamaConfig.status}<br>
+                <strong>Current Model:</strong> ${ollamaConfig.defaultModel}<br>
+                <strong>Endpoint:</strong> ${ollamaConfig.endpoint}<br>
+                <br>
+                <strong>Simulated Update:</strong><br>
+                - Updated provider status to 'connected'<br>
+                - Changed default model to 'llama3.2:latest'<br>
+                - Updated lastTested timestamp<br>
+                - Saved provider configuration<br>
+                <br>
+                <strong>Note:</strong> Actual saving requires backend API endpoint`, 
+                'info'
+            );
+        }
+
+        // Initialize on page load
+        window.onload = function() {
+            console.log('AI Engine Configuration Test page loaded');
+            console.log('This page tests the centralized configuration system');
+        };
+    </script>
+</body>
+</html>

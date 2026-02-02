@@ -258,9 +258,10 @@ export class AIService {
   private static async callOpenWebUI(prompt: string, system: string, docs: Document[], model: string, endpoint: string): Promise<SearchResult> {
     // Use OpenWebUI chat API with authentication
     const urls = [
-      '/api/openwebui/api/v1/chat', // Proxy endpoint
-      'http://openwebui:3005/api/v1/chat', // Direct OpenWebUI
-      '/api/ollama/api/generate' // Fallback to direct Ollama
+      '/api/openwebui/api/chat/completions', // OpenWebUI chat API
+      '/api/openwebui/api/openai/v1/chat/completions', // OpenWebUI OpenAI-compatible
+      '/api/ollama/api/generate', // Direct Ollama via proxy
+      'http://ollama:11434/api/generate' // Direct Ollama
     ];
     
     // Helper to read OpenWebUI API key from saved preferences
@@ -281,19 +282,7 @@ export class AIService {
       try {
         let requestBody;
         
-        if (url.includes('/api/v1/chat')) {
-          // OpenWebUI chat API format
-          requestBody = {
-            model: model || 'llama3.2:latest',
-            messages: [
-              { role: 'system', content: system },
-              { role: 'user', content: prompt }
-            ],
-            stream: false,
-            temperature: 0.1,
-            max_tokens: 2048
-          };
-        } else if (url.includes('/openai/')) {
+        if (url.includes('/chat/completions')) {
           // OpenAI-compatible format for OpenWebUI
           requestBody = {
             model: model || 'llama3.2:latest',
@@ -320,8 +309,8 @@ export class AIService {
         }
 
         const headers: Record<string,string> = { 'Content-Type': 'application/json' };
-        if (apiKey && url.includes('/api/openwebui')) {
-          headers['x-api-key'] = apiKey;
+        if (apiKey && (url.includes('/openwebui/') || url.includes('/chat/completions'))) {
+          headers['Authorization'] = `Bearer ${apiKey}`;
         }
 
         // If URL is a path (starts with /), ensure we prefer proxying via OpenWebUI; if it's an Ollama direct URL, add no API key
@@ -348,23 +337,7 @@ export class AIService {
         let answer;
         let citations = [];
         
-        if (url.includes('/api/v1/chat')) {
-          // OpenWebUI chat API response
-          if (!data.choices || !data.choices[0] || !data.choices[0].message) {
-            throw new Error('OpenWebUI returned empty response. The model may not be responding correctly.');
-          }
-          answer = data.choices[0].message.content;
-          
-          // Try to parse as JSON for structured response
-          try {
-            const parsedData = JSON.parse(answer);
-            answer = parsedData.answer || answer;
-            citations = parsedData.citations || [];
-          } catch (parseError) {
-            // Use plain text if JSON parsing fails
-            console.log('Using plain text response from OpenWebUI');
-          }
-        } else if (url.includes('/openai/')) {
+        if (url.includes('/chat/completions')) {
           // OpenAI format response
           if (!data.choices || !data.choices[0] || !data.choices[0].message) {
             throw new Error('OpenWebUI returned empty response. The model may not be responding correctly.');
@@ -458,15 +431,26 @@ export class AIService {
     
     this.lastOllamaFetchAttempt = now;
     
-    // Try several endpoints (OpenWebUI proxy + direct OpenWebUI + Ollama variants)
+    // Try several endpoints (OpenWebUI chat API + OpenAI-compatible + direct OpenWebUI + Ollama variants)
     const urls = [
+      '/api/openwebui/api/chat/completions', // OpenWebUI chat API
+      '/api/openwebui/api/openai/v1/models',
+      '/api/openwebui/v1/models',
       '/api/openwebui/api/v1/models',
       '/api/openwebui/api/models',
       '/api/openwebui/models',
-        'http://openwebui:3005/api/v1/models',
-        'http://openwebui:3005/api/models',
-        `${endpoint || 'http://openwebui:3005'}/api/v1/models`,
-        `${endpoint || 'http://openwebui:3005'}/api/models`,
+        'http://openwebui:8080/api/chat/completions', // OpenWebUI direct
+        'http://openwebui:8080/api/openai/v1/models',
+        'http://openwebui:8080/v1/models',
+        'http://openwebui:8080/api/v1/models',
+        'http://openwebui:8080/api/models',
+        'http://openwebui:8080/models',
+        `${endpoint || 'http://openwebui:8080'}/api/chat/completions`,
+        `${endpoint || 'http://openwebui:8080'}/api/openai/v1/models`,
+        `${endpoint || 'http://openwebui:8080'}/v1/models`,
+        `${endpoint || 'http://openwebui:8080'}/api/v1/models`,
+        `${endpoint || 'http://openwebui:8080'}/api/models`,
+        `${endpoint || 'http://openwebui:8080'}/models`,
       // If OpenWebUI is not available, try the Ollama host directly (avoid host-relative /api/ollama paths which may return 500 on some setups)
       'http://ollama:11434/api/tags',
       `${endpoint || 'http://ollama:11434'}/api/tags`
@@ -610,11 +594,14 @@ export class AIService {
   }
 
   static async testOllamaConnection(endpoint?: string): Promise<boolean> {
-    // Try Ollama version endpoint, then OpenWebUI models endpoint as a fallback
+    // Try Ollama version endpoint, then OpenWebUI chat API and OpenAI-compatible models endpoint as a fallback
     const candidates = [
       `${endpoint || 'http://ollama:11434'}/api/version`,
-      `${endpoint || 'http://openwebui:3005'}/api/v1/models`,
-      `${endpoint || 'http://openwebui:3005'}/api/version`
+      `${endpoint || 'http://openwebui:8080'}/api/chat/completions`,
+      `${endpoint || 'http://openwebui:8080'}/api/openai/v1/models`,
+      `${endpoint || 'http://openwebui:8080'}/v1/models`,
+      `${endpoint || 'http://openwebui:8080'}/api/v1/models`,
+      `${endpoint || 'http://openwebui:8080'}/api/version`
     ];
 
     for (const url of candidates) {
@@ -656,50 +643,75 @@ export class AIService {
   }
 
   static async testOllamaModelAccess(modelName: string, endpoint?: string): Promise<{ok: boolean, status?: number, statusText?: string, body?: string, hint?: string}> {
-    // Prefer OpenWebUI proxy for model access test (OpenWebUI fronts Ollama in this deployment)
-    const url = '/api/openwebui/api/v1/chat';
-    try {
-      const apiKey = (typeof window !== 'undefined') ? (() => {
-        try {
-          const saved = localStorage.getItem('userPreferences');
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (parsed && parsed.openWebUiApiKey) return parsed.openWebUiApiKey;
-          }
-        } catch (e) {}
-        return localStorage.getItem('openWebUiApiKey');
-      })() : null;
+    // Prefer OpenWebUI chat API proxy for model access test, fallback to OpenAI-compatible and direct Ollama
+    const urls = [
+      '/api/openwebui/api/chat/completions',
+      '/api/openwebui/api/openai/v1/chat/completions',
+      '/api/openwebui/v1/chat/completions',
+      '/api/ollama/api/generate'
+    ];
 
-      const headers: Record<string,string> = { 'Content-Type': 'application/json' };
-      if (apiKey) headers['x-api-key'] = apiKey;
+    for (const url of urls) {
+      try {
+        const apiKey = (typeof window !== 'undefined') ? (() => {
+          try {
+            const saved = localStorage.getItem('userPreferences');
+            if (saved) {
+              const parsed = JSON.parse(saved);
+              if (parsed && parsed.openWebUiApiKey) return parsed.openWebUiApiKey;
+            }
+          } catch (e) {}
+          return localStorage.getItem('openWebUiApiKey');
+        })() : null;
 
-      const res = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          model: modelName || 'llama3.2:latest',
-          messages: [ { role: 'system', content: 'Health check' }, { role: 'user', content: 'Test' } ],
-          stream: false,
-          temperature: 0.1,
-          max_tokens: 1
-        }),
-        signal: (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') ? AbortSignal.timeout(4000) : undefined
-      });
+        const headers: Record<string,string> = { 'Content-Type': 'application/json' };
+        if (apiKey && (url.includes('/openwebui/') || url.includes('/chat/completions'))) {
+          headers['Authorization'] = `Bearer ${apiKey}`;
+        }
 
-      if (res.ok) return { ok: true };
+        let requestBody;
+        if (url.includes('/chat/completions')) {
+          requestBody = {
+            model: modelName || 'llama3.2:latest',
+            messages: [ { role: 'system', content: 'Health check' }, { role: 'user', content: 'Test' } ],
+            stream: false,
+            temperature: 0.1,
+            max_tokens: 1
+          };
+        } else {
+          requestBody = {
+            model: modelName || 'llama3.2:latest',
+            prompt: 'Test',
+            stream: false,
+            options: { max_tokens: 1 }
+          };
+        }
 
-      const text = await res.text().catch(() => '');
-      let hint = '';
-      if (res.status === 401 || res.status === 403) {
-        hint = 'Permission error (401/403). This often means the request was blocked or restricted — check your reverse proxy rules, firewall, CORS settings, or any host-level access controls that may prevent access through OpenWebUI or Ollama.';
-      } else if (res.status >= 500) {
-        hint = 'Remote OpenWebUI/Ollama server returned a server error. Check OpenWebUI and Ollama service logs.';
+        const res = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(requestBody),
+          signal: (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') ? AbortSignal.timeout(4000) : undefined
+        });
+
+        if (res.ok) return { ok: true };
+
+        const text = await res.text().catch(() => '');
+        let hint = '';
+        if (res.status === 401 || res.status === 403) {
+          hint = 'Permission error (401/403). This often means the request was blocked or restricted — check your reverse proxy rules, firewall, CORS settings, or any host-level access controls that may prevent access through OpenWebUI or Ollama.';
+        } else if (res.status >= 500) {
+          hint = 'Remote OpenWebUI/Ollama server returned a server error. Check OpenWebUI and Ollama service logs.';
+        }
+
+        return { ok: false, status: res.status, statusText: res.statusText, body: text, hint };
+      } catch (err: any) {
+        // Try next URL
+        continue;
       }
-
-      return { ok: false, status: res.status, statusText: res.statusText, body: text, hint };
-    } catch (err: any) {
-      return { ok: false, body: (err && err.message) || 'Unknown network error' };
     }
+
+    return { ok: false, body: 'All endpoints failed' };
   }
 
   static async testGenerateDirect(modelName: string, endpoint?: string) {
@@ -707,14 +719,20 @@ export class AIService {
       return { ok: false, body: 'No endpoint configured' };
     }
 
-    // Try OpenWebUI's chat endpoint first, then fallback to Ollama's /api/generate
-    const openwebuiUrl = `${endpoint}/api/v1/chat`;
+    // Try OpenWebUI's chat API endpoint first, then OpenAI-compatible, then fallback to Ollama's /api/generate
+    const openwebuiUrls = [
+      `${endpoint}/api/chat/completions`,
+      `${endpoint}/api/openai/v1/chat/completions`,
+      `${endpoint}/v1/chat/completions`,
+      `${endpoint}/api/v1/chat`
+    ];
+    
     const openwebuiPayload = JSON.stringify({ model: modelName || 'llama3.2:latest', messages: [{ role: 'system', content: 'Health check' }, { role: 'user', content: 'Test' }], stream: false, temperature: 0.1, max_tokens: 1 });
 
     const ollamaUrl = `${endpoint}/api/generate`;
     const ollamaPayload = JSON.stringify({ model: modelName || 'ministral-3:latest', prompt: 'Test', stream: false, options: { max_tokens: 1 } });
 
-    // Try OpenWebUI direct
+    // Try OpenWebUI direct endpoints
     const apiKey = (typeof window !== 'undefined') ? (() => {
       try {
         const saved = localStorage.getItem('userPreferences');
@@ -727,18 +745,20 @@ export class AIService {
     })() : null;
 
     const headers: Record<string,string> = { 'Content-Type': 'application/json' };
-    if (apiKey) headers['x-api-key'] = apiKey;
+    if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
 
-    const openRes = await this.fetchAndCapture(openwebuiUrl, {
-      method: 'POST',
-      headers,
-      body: openwebuiPayload,
-      signal: (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') ? AbortSignal.timeout(4000) : undefined
-    });
+    for (const openwebuiUrl of openwebuiUrls) {
+      const openRes = await this.fetchAndCapture(openwebuiUrl, {
+        method: 'POST',
+        headers,
+        body: openwebuiPayload,
+        signal: (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') ? AbortSignal.timeout(4000) : undefined
+      });
 
-    if (openRes && typeof openRes.ok !== 'undefined') {
-      // Return OpenWebUI response (even if not ok) so diagnostics can inspect headers/body
-      return openRes;
+      if (openRes && typeof openRes.ok !== 'undefined') {
+        // Return OpenWebUI response (even if not ok) so diagnostics can inspect headers/body
+        return openRes;
+      }
     }
 
     // Fallback to Ollama direct
@@ -751,9 +771,16 @@ export class AIService {
   }
 
   static async testGenerateProxy(modelName: string) {
-    // Try OpenWebUI proxy first (dev server rewrites /api/openwebui -> http://openwebui:3005)
-    const url = '/api/openwebui/api/v1/chat';
-    const payload = JSON.stringify({ model: modelName || 'llama3.2:latest', messages: [{ role: 'system', content: 'Health check' }, { role: 'user', content: 'Test' }], stream: false, temperature: 0.1, max_tokens: 1 });
+    // Try OpenWebUI chat API proxy first, then OpenAI-compatible, then fallback to direct Ollama
+    const urls = [
+      '/api/openwebui/api/chat/completions',
+      '/api/openwebui/api/openai/v1/chat/completions',
+      '/api/openwebui/v1/chat/completions',
+      '/api/ollama/api/generate'
+    ];
+    
+    const chatPayload = JSON.stringify({ model: modelName || 'llama3.2:latest', messages: [{ role: 'system', content: 'Health check' }, { role: 'user', content: 'Test' }], stream: false, temperature: 0.1, max_tokens: 1 });
+    const ollamaPayload = JSON.stringify({ model: modelName || 'llama3.2:latest', prompt: 'Test', stream: false, options: { max_tokens: 1 } });
 
     const apiKey = (typeof window !== 'undefined') ? (() => {
       try {
@@ -766,15 +793,27 @@ export class AIService {
       return localStorage.getItem('openWebUiApiKey');
     })() : null;
 
-    const headers: Record<string,string> = { 'Content-Type': 'application/json' };
-    if (apiKey) headers['x-api-key'] = apiKey;
+    for (const url of urls) {
+      const headers: Record<string,string> = { 'Content-Type': 'application/json' };
+      if (apiKey && (url.includes('/openwebui/') || url.includes('/chat/completions'))) {
+        headers['Authorization'] = `Bearer ${apiKey}`;
+      }
 
-    return await this.fetchAndCapture(url, {
-      method: 'POST',
-      headers,
-      body: payload,
-      signal: (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') ? AbortSignal.timeout(4000) : undefined
-    });
+      const payload = url.includes('/chat/completions') ? chatPayload : ollamaPayload;
+
+      const result = await this.fetchAndCapture(url, {
+        method: 'POST',
+        headers,
+        body: payload,
+        signal: (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') ? AbortSignal.timeout(4000) : undefined
+      });
+
+      if (result && typeof result.ok !== 'undefined') {
+        return result;
+      }
+    }
+
+    return { ok: false, body: 'All proxy endpoints failed' };
   }
 
   static async diagnoseOllama(modelName: string, endpoint?: string) {

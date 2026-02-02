@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Provider Routing Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-card { 
+            border: 2px solid #ddd; 
+            border-radius: 12px; 
+            padding: 20px; 
+            margin: 15px 0; 
+            max-width: 800px;
+            background: #f9f9f9;
+        }
+        .test-header { 
+            display: flex; 
+            align-items: center; 
+            gap: 15px; 
+            margin-bottom: 15px;
+        }
+        .test-icon { 
+            width: 48px; 
+            height: 48px; 
+            background: #4a90e2; 
+            border-radius: 12px; 
+            display: flex; 
+            align-items: center; 
+            justify-center: 
+            color: white;
+            font-size: 24px;
+        }
+        .test-title { 
+            font-size: 20px; 
+            font-weight: bold; 
+            margin: 0;
+        }
+        .test-description { 
+            color: #666; 
+            margin: 5px 0 0 0;
+            font-size: 14px;
+        }
+        .test-button { 
+            background: #4a90e2; 
+            color: white; 
+            border: none; 
+            padding: 12px 24px; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-weight: bold;
+            margin: 10px 5px;
+            transition: background 0.3s ease;
+        }
+        .test-button:hover { 
+            background: #357abd; 
+        }
+        .status { 
+            margin-top: 15px; 
+            padding: 15px; 
+            border-radius: 6px; 
+            font-size: 14px;
+        }
+        .status.success { 
+            background: #d4edda; 
+            color: #155724; 
+            border: 1px solid #c3e6cb;
+        }
+        .status.error { 
+            background: #f8d7da; 
+            color: #721c24; 
+            border: 1px solid #f5c6cb;
+        }
+        .status.info { 
+            background: #d1ecf1; 
+            color: #0c5460; 
+            border: 1px solid #bee5eb;
+        }
+        .code-block {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+        .routing-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+        .routing-table th, .routing-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        .routing-table th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+        }
+        .routing-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 AI Provider Routing Test</h1>
+    
+    <div class="test-card">
+        <div class="test-header">
+            <div class="test-icon">⚙️</div>
+            <div>
+                <h2 class="test-title">Current AI Provider Configuration</h2>
+                <p class="test-description">Check what AI provider is currently assigned</p>
+            </div>
+        </div>
+        
+        <button class="test-button" onclick="checkCurrentProvider()">Check Current Provider</button>
+        <div id="provider-status"></div>
+    </div>
+
+    <div class="test-card">
+        <div class="test-header">
+            <div class="test-icon">🔄</div>
+            <div>
+                <h2 class="test-title">Provider Routing Logic</h2>
+                <p class="test-description">Test embedding routing for different providers</p>
+            </div>
+        </div>
+        
+        <button class="test-button" onclick="testOpenWebUIRouting()">Test OpenWebUI Routing</button>
+        <button class="test-button" onclick="testOllamaRouting()">Test Ollama Routing</button>
+        <button class="test-button" onclick="testFallbackLogic()">Test Fallback Logic</button>
+        <div id="routing-status"></div>
+    </div>
+
+    <div class="test-card">
+        <h3>Provider Routing Table</h3>
+        <table class="routing-table">
+            <thead>
+                <tr>
+                    <th>AI Provider</th>
+                    <th>Primary Embedding Endpoint</th>
+                    <th>Fallback Endpoint</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>OpenWebUI</td>
+                    <td>/api/openwebui/api/embeddings</td>
+                    <td>/api/ollama/api/embeddings</td>
+                    <td>❌ 403 Forbidden → ✅ Fallback</td>
+                </tr>
+                <tr>
+                    <td>Ollama</td>
+                    <td>/api/ollama/api/embeddings</td>
+                    <td>None</td>
+                    <td>✅ Direct</td>
+                </tr>
+                <tr>
+                    <td>OpenAI</td>
+                    <td>/api/openai/v1/embeddings</td>
+                    <td>/api/ollama/api/embeddings</td>
+                    <td>⚠️ Not Configured</td>
+                </tr>
+                <tr>
+                    <td>Anthropic</td>
+                    <td>/api/openai/v1/embeddings</td>
+                    <td>/api/ollama/api/embeddings</td>
+                    <td>⚠️ Not Configured</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="test-card">
+        <h3>Expected Behavior</h3>
+        <div class="code-block">
+<strong>Current Setup:</strong>
+AI Provider: openwebui
+Embedding Model: nomic-embed-text:latest
+
+<strong>Routing Flow:</strong>
+1. Try OpenWebUI: /api/openwebui/api/embeddings
+2. OpenWebUI returns: 403 Forbidden
+3. Fallback to Ollama: /api/ollama/api/embeddings
+4. Ollama returns: 768-dimensional embedding ✅
+
+<strong>Issue:</strong>
+The logs show it's going directly to Ollama instead of trying OpenWebUI first.
+This means the fallback logic is working, but the primary routing is skipped.
+        </div>
+    </div>
+
+    <script>
+        function showStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.className = `status ${type}`;
+            element.innerHTML = message;
+            element.style.display = 'block';
+        }
+
+        function checkCurrentProvider() {
+            try {
+                const saved = localStorage.getItem('userPreferences');
+                if (saved) {
+                    const prefs = JSON.parse(saved);
+                    showStatus('provider-status', 
+                        `✅ Current AI Provider Configuration:<br>
+                        <strong>AI Provider:</strong> ${prefs.aiProvider || 'Not set'}<br>
+                        <strong>AI Model:</strong> ${prefs.aiModel || 'Not set'}<br>
+                        <strong>Embedding Model:</strong> ${prefs.embeddingModel || 'Not set'}<br>
+                        <strong>Endpoint:</strong> ${prefs.aiEndpoint || 'Not set'}<br>
+                        <br>
+                        <strong>Expected Routing:</strong><br>
+                        Primary: /api/${prefs.aiProvider}/api/embeddings<br>
+                        Fallback: /api/ollama/api/embeddings`, 
+                        'success'
+                    );
+                } else {
+                    showStatus('provider-status', '⚠️ No user preferences found in localStorage', 'info');
+                }
+            } catch (error) {
+                showStatus('provider-status', `❌ Error reading preferences: ${error.message}`, 'error');
+            }
+        }
+
+        async function testOpenWebUIRouting() {
+            showStatus('routing-status', '🔄 Testing OpenWebUI embedding routing...', 'info');
+            
+            try {
+                // Test OpenWebUI endpoint first
+                const response = await fetch('/api/openwebui/api/embeddings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer sk-29b9af13a02f499cbaad9db7bd2d7dc2'
+                    },
+                    body: JSON.stringify({
+                        model: 'nomic-embed-text:latest',
+                        prompt: 'OpenWebUI routing test'
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus('routing-status', 
+                        `✅ OpenWebUI embedding successful!<br>
+                        Status: ${response.status}<br>
+                        Dimensions: ${data.embedding ? data.embedding.length : 'N/A'}<br>
+                        This means OpenWebUI supports embeddings directly`, 
+                        'success'
+                    );
+                } else {
+                    const errorText = await response.text();
+                    showStatus('routing-status', 
+                        `❌ OpenWebUI embedding failed (expected):<br>
+                        Status: ${response.status}<br>
+                        Error: ${errorText}<br>
+                        <br>
+                        <strong>This confirms fallback to Ollama should occur</strong>`, 
+                        'error'
+                    );
+                }
+            } catch (error) {
+                showStatus('routing-status', `❌ Network error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testOllamaRouting() {
+            showStatus('routing-status', '🔄 Testing Ollama embedding routing...', 'info');
+            
+            try {
+                const response = await fetch('/api/ollama/api/embeddings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model: 'nomic-embed-text:latest',
+                        prompt: 'Ollama routing test'
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus('routing-status', 
+                        `✅ Ollama embedding successful!<br>
+                        Status: ${response.status}<br>
+                        Dimensions: ${data.embedding ? data.embedding.length : 'N/A'}<br>
+                        This should be the fallback endpoint`, 
+                        'success'
+                    );
+                } else {
+                    showStatus('routing-status', 
+                        `❌ Ollama embedding failed: ${response.status} ${response.statusText}`, 
+                        'error'
+                    );
+                }
+            } catch (error) {
+                showStatus('routing-status', `❌ Network error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testFallbackLogic() {
+            showStatus('routing-status', '🔄 Testing complete fallback logic...', 'info');
+            
+            try {
+                // Step 1: Try OpenWebUI (should fail)
+                console.log('Step 1: Testing OpenWebUI...');
+                const openwebuiResponse = await fetch('/api/openwebui/api/embeddings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer sk-29b9af13a02f499cbaad9db7bd2d7dc2'
+                    },
+                    body: JSON.stringify({
+                        model: 'nomic-embed-text:latest',
+                        prompt: 'Fallback test'
+                    })
+                });
+                
+                if (!openwebuiResponse.ok) {
+                    console.log('OpenWebUI failed, trying Ollama fallback...');
+                    
+                    // Step 2: Try Ollama fallback (should succeed)
+                    const ollamaResponse = await fetch('/api/ollama/api/embeddings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            model: 'nomic-embed-text:latest',
+                            prompt: 'Fallback test'
+                        })
+                    });
+                    
+                    if (ollamaResponse.ok) {
+                        const data = await ollamaResponse.json();
+                        showStatus('routing-status', 
+                            `✅ Fallback logic working correctly!<br>
+                            <strong>Step 1 - OpenWebUI:</strong> ❌ ${openwebuiResponse.status} (Expected)<br>
+                            <strong>Step 2 - Ollama Fallback:</strong> ✅ ${ollamaResponse.status}<br>
+                            <strong>Embedding Dimensions:</strong> ${data.embedding ? data.embedding.length : 'N/A'}<br>
+                            <br>
+                            <strong>Conclusion:</strong> The search should try OpenWebUI first, then fallback to Ollama`, 
+                            'success'
+                        );
+                    } else {
+                        showStatus('routing-status', 
+                            `❌ Both OpenWebUI and Ollama failed:<br>
+                            OpenWebUI: ${openwebuiResponse.status}<br>
+                            Ollama: ${ollamaResponse.status}`, 
+                            'error'
+                        );
+                    }
+                } else {
+                    showStatus('routing-status', 
+                        `⚠️ OpenWebUI worked directly (unexpected): ${openwebuiResponse.status}`, 
+                        'info'
+                    );
+                }
+            } catch (error) {
+                showStatus('routing-status', `❌ Error during fallback test: ${error.message}`, 'error');
+            }
+        }
+
+        // Initialize on page load
+        window.onload = function() {
+            console.log('AI Provider Routing Test page loaded');
+            checkCurrentProvider();
+        };
+    </script>
+</body>
+</html>

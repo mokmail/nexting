@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Settings Persistence Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 8px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        pre { background: #f5f5f5; padding: 10px; border-radius: 4px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>AI Settings Persistence Test</h1>
+    
+    <div class="section">
+        <h2>Current localStorage Contents</h2>
+        <button onclick="displayLocalStorage()">Refresh localStorage</button>
+        <pre id="localStorage-content">Click refresh to display...</pre>
+    </div>
+
+    <div class="section">
+        <h2>Test Settings</h2>
+        <button onclick="testSaveSettings()">Save Test Settings</button>
+        <button onclick="testClearSettings()">Clear All Settings</button>
+        <button onclick="testMigrateSettings()">Test Migration</button>
+        <pre id="test-results">Test results will appear here...</pre>
+    </div>
+
+    <div class="section">
+        <h2>Simulate Page Refresh</h2>
+        <button onclick="simulateRefresh()">Clear and Reload Settings</button>
+        <p>This simulates what happens when the page is refreshed or container is restarted.</p>
+    </div>
+
+    <script>
+        function displayLocalStorage() {
+            const content = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key) {
+                    try {
+                        content[key] = JSON.parse(localStorage.getItem(key) || 'null');
+                    } catch (e) {
+                        content[key] = localStorage.getItem(key);
+                    }
+                }
+            }
+            document.getElementById('localStorage-content').textContent = JSON.stringify(content, null, 2);
+        }
+
+        function testSaveSettings() {
+            const testSettings = {
+                aiProvider: 'openwebui',
+                aiModel: 'llama3.2:latest',
+                aiEndpoint: 'http://localhost:3005',
+                summaryDetail: 'detailed',
+                language: 'English',
+                masterColor: '#475569',
+                embeddingModel: 'Xenova/all-MiniLM-L6-v2',
+                testTimestamp: new Date().toISOString()
+            };
+
+            try {
+                localStorage.setItem('userPreferences', JSON.stringify(testSettings));
+                
+                const testProviders = {
+                    ollama: true,
+                    openwebui: true,
+                    openai: false,
+                    anthropic: false,
+                    gemini: false,
+                    llmstudio: false,
+                    llamacpp: false
+                };
+                localStorage.setItem('activeProviders', JSON.stringify(testProviders));
+
+                document.getElementById('test-results').textContent = 
+                    '✅ Settings saved successfully!\n\n' + 
+                    'Saved userPreferences: ' + JSON.stringify(testSettings, null, 2) + '\n\n' +
+                    'Saved activeProviders: ' + JSON.stringify(testProviders, null, 2);
+                
+                displayLocalStorage();
+            } catch (error) {
+                document.getElementById('test-results').textContent = 
+                    '❌ Error saving settings: ' + error.message;
+            }
+        }
+
+        function testClearSettings() {
+            try {
+                localStorage.removeItem('userPreferences');
+                localStorage.removeItem('activeProviders');
+                localStorage.removeItem('activeTab');
+                
+                document.getElementById('test-results').textContent = '✅ All settings cleared!';
+                displayLocalStorage();
+            } catch (error) {
+                document.getElementById('test-results').textContent = 
+                    '❌ Error clearing settings: ' + error.message;
+            }
+        }
+
+        function testMigrateSettings() {
+            try {
+                // Simulate old format migration
+                const oldFormat = {
+                    aiProvider: 'ollama',
+                    aiEndpoint: 'http://localhost:11434'
+                };
+                
+                localStorage.setItem('userPreferences', JSON.stringify(oldFormat));
+                
+                // Simulate migration logic
+                let saved = localStorage.getItem('userPreferences');
+                if (saved) {
+                    let parsed = JSON.parse(saved);
+                    
+                    // Migration: map legacy 'ollama' provider to 'openwebui'
+                    if (parsed.aiProvider === 'ollama') {
+                        parsed.aiProvider = 'openwebui';
+                        if (parsed.aiEndpoint && parsed.aiEndpoint.includes('11434')) {
+                            parsed.aiEndpoint = 'http://localhost:3005';
+                        }
+                        localStorage.setItem('userPreferences', JSON.stringify(parsed));
+                    }
+                }
+                
+                document.getElementById('test-results').textContent = 
+                    '✅ Migration test completed!\n\n' +
+                    'Original: ' + JSON.stringify(oldFormat, null, 2) + '\n\n' +
+                    'Migrated: ' + JSON.stringify(JSON.parse(localStorage.getItem('userPreferences') || '{}'), null, 2);
+                
+                displayLocalStorage();
+            } catch (error) {
+                document.getElementById('test-results').textContent = 
+                    '❌ Error during migration test: ' + error.message;
+            }
+        }
+
+        function simulateRefresh() {
+            // Clear current in-memory state (simulating page refresh)
+            const currentSettings = {
+                userPreferences: localStorage.getItem('userPreferences'),
+                activeProviders: localStorage.getItem('activeProviders'),
+                activeTab: localStorage.getItem('activeTab')
+            };
+            
+            document.getElementById('test-results').textContent = 
+                '🔄 Simulating page refresh...\n\n' +
+                'Settings that would be restored:\n' + 
+                JSON.stringify(currentSettings, null, 2) + '\n\n' +
+                'After refresh, the app should:\n' +
+                '1. Load userPreferences from localStorage\n' +
+                '2. Load activeProviders from localStorage\n' +
+                '3. Load activeTab from localStorage\n' +
+                '4. Merge with default settings\n' +
+                '5. Apply any necessary migrations';
+            
+            displayLocalStorage();
+        }
+
+        // Auto-display on load
+        window.onload = function() {
+            displayLocalStorage();
+        };
+    </script>
+</body>
+</html>

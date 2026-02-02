@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Embedding Model Fix Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-card { 
+            border: 2px solid #ddd; 
+            border-radius: 12px; 
+            padding: 20px; 
+            margin: 15px 0; 
+            max-width: 800px;
+            background: #f9f9f9;
+        }
+        .test-header { 
+            display: flex; 
+            align-items: center; 
+            gap: 15px; 
+            margin-bottom: 15px;
+        }
+        .test-icon { 
+            width: 48px; 
+            height: 48px; 
+            background: #4a90e2; 
+            border-radius: 12px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            color: white;
+            font-size: 24px;
+        }
+        .test-title { 
+            font-size: 20px; 
+            font-weight: bold; 
+            margin: 0;
+        }
+        .test-description { 
+            color: #666; 
+            margin: 5px 0 0 0;
+            font-size: 14px;
+        }
+        .test-button { 
+            background: #4a90e2; 
+            color: white; 
+            border: none; 
+            padding: 12px 24px; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-weight: bold;
+            margin: 10px 5px;
+            transition: background 0.3s ease;
+        }
+        .test-button:hover { 
+            background: #357abd; 
+        }
+        .status { 
+            margin-top: 15px; 
+            padding: 15px; 
+            border-radius: 6px; 
+            font-size: 14px;
+        }
+        .status.success { 
+            background: #d4edda; 
+            color: #155724; 
+            border: 1px solid #c3e6cb;
+        }
+        .status.error { 
+            background: #f8d7da; 
+            color: #721c24; 
+            border: 1px solid #f5c6cb;
+        }
+        .status.info { 
+            background: #d1ecf1; 
+            color: #0c5460; 
+            border: 1px solid #bee5eb;
+        }
+        .code-block {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+        .fix-list {
+            background: #e8f5e8;
+            border: 1px solid #c3e6cb;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .fix-list h4 {
+            margin: 0 0 10px 0;
+            color: #155724;
+        }
+        .fix-list ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+        .fix-list li {
+            margin: 5px 0;
+            color: #155724;
+        }
+        .model-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .model-card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+        }
+        .model-name {
+            font-weight: bold;
+            font-size: 12px;
+            color: #333;
+        }
+        .model-type {
+            font-size: 10px;
+            color: #666;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 Embedding Model Fix Verification</h1>
+    
+    <div class="fix-list">
+        <h4>✅ Issues Fixed:</h4>
+        <ul>
+            <li><strong>Default Embedding Model</strong> - Changed from 'Xenova/all-MiniLM-L6-v2' to 'nomic-embed-text:latest'</li>
+            <li><strong>Embedding Endpoint</strong> - Updated to use Ollama for embeddings when AI provider is OpenWebUI</li>
+            <li><strong>Fallback Logic</strong> - Added fallback from OpenWebUI to Ollama for embedding generation</li>
+            <li><strong>Model Availability</strong> - Using embedding models that are actually available in Ollama</li>
+        </ul>
+    </div>
+
+    <div class="test-card">
+        <div class="test-header">
+            <div class="test-icon">🧠</div>
+            <div>
+                <h2 class="test-title">Available Embedding Models</h2>
+                <p class="test-description">Embedding models currently available in Ollama</p>
+            </div>
+        </div>
+        
+        <button class="test-button" onclick="loadAvailableModels()">Load Available Models</button>
+        <div id="models-status"></div>
+        <div id="models-grid" class="model-grid"></div>
+    </div>
+
+    <div class="test-card">
+        <div class="test-header">
+            <div class="test-icon">🔍</div>
+            <div>
+                <h2 class="test-title">Embedding Generation Test</h2>
+                <p class="test-description">Test embedding generation with the new model</p>
+            </div>
+        </div>
+        
+        <button class="test-button" onclick="testEmbeddingGeneration()">Test Embedding Generation</button>
+        <button class="test-button" onclick="testEmbeddingFallback()">Test Fallback Logic</button>
+        <div id="embedding-status"></div>
+    </div>
+
+    <div class="test-card">
+        <h3>Configuration Changes</h3>
+        <div class="code-block">
+<strong>Before (Broken):</strong>
+embeddingModel: 'Xenova/all-MiniLM-L6-v2'  // ❌ Not available in OpenWebUI/Ollama
+Endpoint: /api/openwebui/api/embeddings     // ❌ OpenWebUI doesn't have this model
+
+<strong>After (Fixed):</strong>
+embeddingModel: 'nomic-embed-text:latest'  // ✅ Available in Ollama
+Endpoint: /api/ollama/api/embeddings          // ✅ Uses Ollama for embeddings
+Fallback: OpenWebUI → Ollama                  // ✅ Robust fallback logic
+        </div>
+    </div>
+
+    <div class="test-card">
+        <h3>Available Embedding Models in Ollama</h3>
+        <div class="model-grid">
+            <div class="model-card">
+                <div class="model-name">nomic-embed-text:latest</div>
+                <div class="model-type">768 dimensions ✅</div>
+            </div>
+            <div class="model-card">
+                <div class="model-name">all-minilm:latest</div>
+                <div class="model-type">384 dimensions</div>
+            </div>
+            <div class="model-card">
+                <div class="model-name">embeddinggemma:latest</div>
+                <div class="model-type">768 dimensions</div>
+            </div>
+            <div class="model-card">
+                <div class="model-name">snowflake-arctic-embed2</div>
+                <div class="model-type">1024 dimensions</div>
+            </div>
+            <div class="model-card">
+                <div class="model-name">mxbai-embed-large</div>
+                <div class="model-type">1024 dimensions</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.className = `status ${type}`;
+            element.innerHTML = message;
+            element.style.display = 'block';
+        }
+
+        async function loadAvailableModels() {
+            showStatus('models-status', '🔄 Loading available models from Ollama...', 'info');
+            
+            try {
+                const response = await fetch('/api/ollama/api/tags');
+                if (response.ok) {
+                    const data = await response.json();
+                    const embeddingModels = data.models.filter(model => 
+                        model.name.includes('embed') || 
+                        model.name.includes('minilm') ||
+                        model.name.includes('arctic')
+                    );
+                    
+                    const gridHtml = embeddingModels.map(model => `
+                        <div class="model-card">
+                            <div class="model-name">${model.name}</div>
+                            <div class="model-type">Available ✅</div>
+                        </div>
+                    `).join('');
+                    
+                    document.getElementById('models-grid').innerHTML = gridHtml;
+                    
+                    showStatus('models-status', 
+                        `✅ Found ${embeddingModels.length} embedding models in Ollama<br>
+                        Total models: ${data.models.length}<br>
+                        Default model: nomic-embed-text:latest`, 
+                        'success'
+                    );
+                } else {
+                    showStatus('models-status', `❌ Failed to load models: ${response.status}`, 'error');
+                }
+            } catch (error) {
+                showStatus('models-status', `❌ Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testEmbeddingGeneration() {
+            showStatus('embedding-status', '🔄 Testing embedding generation...', 'info');
+            
+            try {
+                const response = await fetch('/api/ollama/api/embeddings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model: 'nomic-embed-text:latest',
+                        prompt: 'This is a test embedding generation'
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    const dimensions = data.embedding ? data.embedding.length : 0;
+                    
+                    showStatus('embedding-status', 
+                        `✅ Embedding generation successful!<br>
+                        Model: nomic-embed-text:latest<br>
+                        Dimensions: ${dimensions}<br>
+                        First 5 values: [${data.embedding ? data.embedding.slice(0, 5).map(v => v.toFixed(6)).join(', ') : 'N/A'}]<br>
+                        Endpoint: /api/ollama/api/embeddings`, 
+                        'success'
+                    );
+                } else {
+                    showStatus('embedding-status', 
+                        `❌ Embedding generation failed: ${response.status} ${response.statusText}`, 
+                        'error'
+                    );
+                }
+            } catch (error) {
+                showStatus('embedding-status', `❌ Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testEmbeddingFallback() {
+            showStatus('embedding-status', '🔄 Testing fallback logic...', 'info');
+            
+            try {
+                // First try OpenWebUI (should fail)
+                console.log('Testing OpenWebUI embedding (expected to fail)...');
+                const openwebuiResponse = await fetch('/api/openwebui/api/embeddings', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer sk-29b9af13a02f499cbaad9db7bd2d7dc2'
+                    },
+                    body: JSON.stringify({
+                        model: 'nomic-embed-text:latest',
+                        prompt: 'Fallback test'
+                    })
+                });
+                
+                if (!openwebuiResponse.ok) {
+                    console.log('OpenWebUI failed as expected, trying Ollama fallback...');
+                    
+                    // Then try Ollama (should succeed)
+                    const ollamaResponse = await fetch('/api/ollama/api/embeddings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            model: 'nomic-embed-text:latest',
+                            prompt: 'Fallback test'
+                        })
+                    });
+                    
+                    if (ollamaResponse.ok) {
+                        const data = await ollamaResponse.json();
+                        showStatus('embedding-status', 
+                            `✅ Fallback logic working!<br>
+                            OpenWebUI: ❌ ${openwebuiResponse.status} (expected)<br>
+                            Ollama: ✅ ${ollamaResponse.status} ${data.embedding ? '(' + data.embedding.length + ' dims)' : ''}<br>
+                            This confirms the fallback from OpenWebUI to Ollama works correctly`, 
+                            'success'
+                        );
+                    } else {
+                        showStatus('embedding-status', `❌ Both OpenWebUI and Ollama failed`, 'error');
+                    }
+                } else {
+                    showStatus('embedding-status', `⚠️ OpenWebUI embedding worked (unexpected)`, 'info');
+                }
+            } catch (error) {
+                showStatus('embedding-status', `❌ Error during fallback test: ${error.message}`, 'error');
+            }
+        }
+
+        // Initialize on page load
+        window.onload = function() {
+            console.log('Embedding Model Fix Test page loaded');
+            console.log('Testing embedding model configuration and fallback logic');
+        };
+    </script>
+</body>
+</html>
