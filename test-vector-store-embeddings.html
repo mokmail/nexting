@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Vector Store Embeddings</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ccc; border-radius: 8px; }
+        .result { margin: 10px 0; padding: 10px; border-radius: 4px; }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        select, input { padding: 8px; margin: 5px; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Test Vector Store Embeddings</h1>
+    
+    <div class="test-section">
+        <h2>Create Test Vector Store</h2>
+        <input type="text" id="storeName" placeholder="Store name" value="TestEmbeddingStore">
+        <input type="text" id="storeDescription" placeholder="Description" value="Test store for embeddings">
+        <select id="storeType">
+            <option value="chroma">ChromaDB</option>
+            <option value="faiss">FAISS</option>
+        </select>
+        <button onclick="createTestStore()">Create Store</button>
+        <div id="createResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Document Indexing</h2>
+        <select id="testStore">
+            <option value="">Select a store...</option>
+        </select>
+        <button onclick="testIndexing()">Test Indexing</button>
+        <div id="indexResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Check Vector Store Contents</h2>
+        <select id="checkStore">
+            <option value="">Select a store...</option>
+        </select>
+        <button onclick="checkStoreContents()">Check Contents</button>
+        <div id="checkResult" class="result"></div>
+    </div>
+
+    <script type="module">
+        // Import the services we need
+        import { userVectorStoreManager } from './services/userVectorStoreManager.js';
+        import { VectorStoreManager } from './services/vectorStoreManager.js';
+        import { runIndexingJob } from './services/indexer.js';
+
+        // Make functions available globally
+        window.userVectorStoreManager = userVectorStoreManager;
+        window.VectorStoreManager = VectorStoreManager;
+        window.runIndexingJob = runIndexingJob;
+
+        // Load available stores
+        window.loadStores = async function() {
+            try {
+                const stores = userVectorStoreManager.getVectorStores();
+                const testSelect = document.getElementById('testStore');
+                const checkSelect = document.getElementById('checkStore');
+                
+                testSelect.innerHTML = '<option value="">Select a store...</option>';
+                checkSelect.innerHTML = '<option value="">Select a store...</option>';
+                
+                stores.forEach(store => {
+                    testSelect.innerHTML += `<option value="${store.id}">${store.name} (${store.config.type})</option>`;
+                    checkSelect.innerHTML += `<option value="${store.id}">${store.name} (${store.config.type})</option>`;
+                });
+            } catch (error) {
+                console.error('Failed to load stores:', error);
+            }
+        };
+
+        // Create test store
+        window.createTestStore = async function() {
+            const name = document.getElementById('storeName').value;
+            const description = document.getElementById('storeDescription').value;
+            const type = document.getElementById('storeType').value;
+            const resultDiv = document.getElementById('createResult');
+            
+            if (!name) {
+                resultDiv.innerHTML = '<div class="error">Please enter a store name</div>';
+                return;
+            }
+
+            try {
+                const config = {
+                    type: type,
+                    dimensions: 384, // Use local embedding dimensions
+                    distanceMetric: 'cosine',
+                    local: true
+                };
+
+                const store = await userVectorStoreManager.createVectorStore(name, description, config);
+                resultDiv.innerHTML = `<div class="success">✅ Created store: ${store.name} (${store.config.type})</div>`;
+                
+                // Reload stores
+                loadStores();
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Failed to create store: ${error.message}</div>`;
+            }
+        };
+
+        // Test indexing with embeddings
+        window.testIndexing = async function() {
+            const storeId = document.getElementById('testStore').value;
+            const resultDiv = document.getElementById('indexResult');
+            
+            if (!storeId) {
+                resultDiv.innerHTML = '<div class="error">Please select a store</div>';
+                return;
+            }
+
+            try {
+                const store = userVectorStoreManager.getVectorStore(storeId);
+                if (!store) {
+                    resultDiv.innerHTML = '<div class="error">Store not found</div>';
+                    return;
+                }
+
+                // Create test documents
+                const testDocs = [
+                    {
+                        id: 'test_doc_1',
+                        title: 'Test Document 1',
+                        content: 'This is a test document about artificial intelligence and machine learning. It contains various technical terms and concepts.',
+                        sourceType: 'LocalFiles',
+                        department: 'Engineering'
+                    },
+                    {
+                        id: 'test_doc_2', 
+                        title: 'Test Document 2',
+                        content: 'Another test document covering software development, programming languages, and best practices in coding.',
+                        sourceType: 'LocalFiles',
+                        department: 'Engineering'
+                    }
+                ];
+
+                resultDiv.innerHTML = '<div class="info">🔄 Starting indexing test...</div>';
+
+                // Run indexing job with vector store
+                await runIndexingJob(
+                    'LocalFiles',
+                    (job) => {
+                        console.log('Indexing job update:', job);
+                        if (job.step === 'Completed') {
+                            resultDiv.innerHTML = `<div class="success">✅ Indexing completed! ${job.stats?.docsAdded || 0} documents added to ${store.config.type} store</div>`;
+                        } else if (job.step === 'Error') {
+                            resultDiv.innerHTML = `<div class="error">❌ Indexing failed: ${job.message}</div>`;
+                        }
+                    },
+                    undefined, // No target silo
+                    'Xenova/all-MiniLM-L6-v2', // Use local embedding model
+                    'local', // Use local provider
+                    undefined, // No endpoint needed
+                    undefined, // No AI model
+                    true, // Enable embedding
+                    { localFiles: [] }, // Config override
+                    {}, // User prefs
+                    store.config // IMPORTANT: Pass the vector store config
+                );
+
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Indexing test failed: ${error.message}</div>`;
+            }
+        };
+
+        // Check store contents
+        window.checkStoreContents = async function() {
+            const storeId = document.getElementById('checkStore').value;
+            const resultDiv = document.getElementById('checkResult');
+            
+            if (!storeId) {
+                resultDiv.innerHTML = '<div class="error">Please select a store</div>';
+                return;
+            }
+
+            try {
+                const store = userVectorStoreManager.getVectorStore(storeId);
+                if (!store) {
+                    resultDiv.innerHTML = '<div class="error">Store not found</div>';
+                    return;
+                }
+
+                const manager = new VectorStoreManager(store.config);
+                const stats = await manager.getStats();
+                
+                resultDiv.innerHTML = `
+                    <div class="info">
+                        <h4>📊 Store Statistics for ${store.name}</h4>
+                        <p><strong>Type:</strong> ${store.config.type}</p>
+                        <p><strong>Documents:</strong> ${stats.count}</p>
+                        <p><strong>Size:</strong> ${stats.size}</p>
+                        <p><strong>Path:</strong> ${store.config.connectionString}</p>
+                    </div>
+                `;
+
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Failed to check store: ${error.message}</div>`;
+            }
+        };
+
+        // Initialize
+        window.addEventListener('load', () => {
+            loadStores();
+        });
+    </script>
+</body>
+</html>

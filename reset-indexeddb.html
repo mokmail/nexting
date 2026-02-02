@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IndexedDB Reset Utility</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        .btn:hover {
+            background: #c82333;
+        }
+        .btn.safe {
+            background: #28a745;
+        }
+        .btn.safe:hover {
+            background: #218838;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 6px;
+            font-weight: 500;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .database-list {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 15px 0;
+        }
+        .database-item {
+            padding: 8px 12px;
+            margin: 5px 0;
+            background: white;
+            border-radius: 4px;
+            border-left: 4px solid #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗄️ IndexedDB Reset Utility</h1>
+        
+        <p>This utility helps reset IndexedDB databases to fix transaction errors and schema issues.</p>
+        
+        <div class="warning">
+            <strong>⚠️ Warning:</strong> This will delete all locally stored data including documents, configurations, and vector stores. Use this only if you're experiencing database errors.
+        </div>
+
+        <button class="btn" onclick="listDatabases()">📋 List All Databases</button>
+        <button class="btn" onclick="resetAllDatabases()">🗑️ Reset All Databases</button>
+        <button class="btn safe" onclick="resetSpecificDatabases()">🔄 Reset Only Vector Store Databases</button>
+        
+        <div id="status"></div>
+        <div id="databaseList"></div>
+
+        <div style="margin-top: 30px;">
+            <h3>🔧 Common Issues This Fixes:</h3>
+            <ul>
+                <li>"One of the specified object stores was not found" errors</li>
+                <li>Transaction failures due to schema mismatches</li>
+                <li>Corrupted database state</li>
+                <li>Version conflicts between different database schemas</li>
+            </ul>
+        </div>
+
+        <div style="margin-top: 20px;">
+            <h3>📊 What Gets Reset:</h3>
+            <ul>
+                <li><strong>All Databases:</strong> Documents, configurations, silos, analytics, vector stores</li>
+                <li><strong>Vector Store Only:</strong> VectorStoreDB (fallback storage)</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        function showStatus(message, type = 'success') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = `status ${type}`;
+            statusDiv.textContent = message;
+            statusDiv.style.display = 'block';
+        }
+
+        function listDatabases() {
+            const databases = [];
+            
+            // Check for main application database
+            if (indexedDB.databases) {
+                indexedDB.databases().then(dbList => {
+                    const databaseListDiv = document.getElementById('databaseList');
+                    databaseListDiv.innerHTML = '<h3>📋 Found Databases:</h3>';
+                    
+                    if (dbList.length === 0) {
+                        databaseListDiv.innerHTML += '<p>No IndexedDB databases found.</p>';
+                    } else {
+                        dbList.forEach(db => {
+                            const dbItem = document.createElement('div');
+                            dbItem.className = 'database-item';
+                            dbItem.innerHTML = `
+                                <strong>${db.name}</strong> (Version: ${db.version || 'unknown'})
+                            `;
+                            databaseListDiv.appendChild(dbItem);
+                        });
+                    }
+                    
+                    showStatus(`Found ${dbList.length} IndexedDB databases`, 'success');
+                }).catch(error => {
+                    showStatus(`Error listing databases: ${error.message}`, 'error');
+                });
+            } else {
+                showStatus('Browser does not support indexedDB.databases()', 'warning');
+            }
+        }
+
+        async function resetAllDatabases() {
+            if (!confirm('⚠️ Are you sure you want to delete ALL IndexedDB databases? This will remove all your local data including documents, configurations, and vector stores.')) {
+                return;
+            }
+
+            try {
+                const databases = await indexedDB.databases();
+                let deletedCount = 0;
+                
+                for (const db of databases) {
+                    try {
+                        await indexedDB.deleteDatabase(db.name);
+                        deletedCount++;
+                        console.log(`Deleted database: ${db.name}`);
+                    } catch (error) {
+                        console.error(`Failed to delete database ${db.name}:`, error);
+                    }
+                }
+                
+                showStatus(`Successfully deleted ${deletedCount} databases. Please refresh the page to continue.`, 'success');
+                
+                // Refresh the page after a short delay
+                setTimeout(() => {
+                    if (confirm('Database reset complete. Would you like to refresh the page now?')) {
+                        window.location.reload();
+                    }
+                }, 2000);
+                
+            } catch (error) {
+                showStatus(`Error resetting databases: ${error.message}`, 'error');
+            }
+        }
+
+        async function resetSpecificDatabases() {
+            if (!confirm('🔄 Are you sure you want to reset only the Vector Store databases? This will remove fallback vector store data but preserve your main documents and configurations.')) {
+                return;
+            }
+
+            try {
+                // Delete specific vector store databases
+                const databasesToDelete = ['VectorStoreDB'];
+                let deletedCount = 0;
+                
+                for (const dbName of databasesToDelete) {
+                    try {
+                        await indexedDB.deleteDatabase(dbName);
+                        deletedCount++;
+                        console.log(`Deleted database: ${dbName}`);
+                    } catch (error) {
+                        console.error(`Failed to delete database ${dbName}:`, error);
+                    }
+                }
+                
+                showStatus(`Successfully deleted ${deletedCount} vector store databases. Please refresh the page to continue.`, 'success');
+                
+                // Refresh the page after a short delay
+                setTimeout(() => {
+                    if (confirm('Vector Store database reset complete. Would you like to refresh the page now?')) {
+                        window.location.reload();
+                    }
+                }, 2000);
+                
+            } catch (error) {
+                showStatus(`Error resetting vector store databases: ${error.message}`, 'error');
+            }
+        }
+
+        // Auto-list databases on page load
+        window.addEventListener('load', () => {
+            listDatabases();
+        });
+    </script>
+</body>
+</html>

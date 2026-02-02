@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Force ChromaGemma Embeddings</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ccc; border-radius: 8px; }
+        .result { margin: 10px 0; padding: 10px; border-radius: 4px; }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        pre { background: #f5f5f5; padding: 10px; border-radius: 4px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🔧 Force Embeddings to ChromaGemma Directory</h1>
+    
+    <div class="test-section">
+        <h2>Step 1: Check ChromaGemma Store</h2>
+        <button onclick="checkChromaGemma()">Check Store</button>
+        <div id="checkResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Step 2: Force Add Documents to ChromaGemma</h2>
+        <button onclick="forceAddToChromaGemma()">Add Documents Directly</button>
+        <div id="forceResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Step 3: Verify Files</h2>
+        <button onclick="verifyFiles()">Check collection.json</button>
+        <div id="verifyResult" class="result"></div>
+    </div>
+
+    <script type="module">
+        import { userVectorStoreManager } from './services/userVectorStoreManager.js';
+        import { VectorStoreManager } from './services/vectorStoreManager.js';
+
+        // Make functions available globally
+        window.userVectorStoreManager = userVectorStoreManager;
+        window.VectorStoreManager = VectorStoreManager;
+
+        // Get ChromaGemma store
+        window.getChromaGemmaStore = function() {
+            const stores = userVectorStoreManager.getVectorStores();
+            return stores.find(store => store.name === 'ChromaGemma');
+        };
+
+        // Check ChromaGemma store
+        window.checkChromaGemma = async function() {
+            const resultDiv = document.getElementById('checkResult');
+            
+            try {
+                const store = getChromaGemmaStore();
+                if (!store) {
+                    resultDiv.innerHTML = '<div class="error">❌ ChromaGemma store not found</div>';
+                    return;
+                }
+
+                resultDiv.innerHTML = `
+                    <div class="info">
+                        <h4>📊 ChromaGemma Store Found</h4>
+                        <p><strong>ID:</strong> ${store.id}</p>
+                        <p><strong>Name:</strong> ${store.name}</p>
+                        <p><strong>Type:</strong> ${store.config.type}</p>
+                        <p><strong>Connection String:</strong> ${store.config.connectionString}</p>
+                        <p><strong>Dimensions:</strong> ${store.config.dimensions}</p>
+                        <pre>${JSON.stringify(store.config, null, 2)}</pre>
+                    </div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Error: ${error.message}</div>`;
+            }
+        };
+
+        // Force add documents to ChromaGemma
+        window.forceAddToChromaGemma = async function() {
+            const resultDiv = document.getElementById('forceResult');
+            
+            try {
+                const store = getChromaGemmaStore();
+                if (!store) {
+                    resultDiv.innerHTML = '<div class="error">❌ ChromaGemma store not found</div>';
+                    return;
+                }
+
+                resultDiv.innerHTML = '<div class="info">🔄 Creating test documents and forcing them to ChromaGemma...</div>';
+
+                // Create test documents with proper embeddings
+                const testDocs = [
+                    {
+                        id: 'force_test_doc_1',
+                        title: 'Test Document 1 - AI Technology',
+                        content: 'Artificial intelligence is revolutionizing how we process and understand information. Machine learning algorithms can identify patterns in vast amounts of data.',
+                        sourceType: 'LocalFiles',
+                        department: 'Engineering',
+                        embedding: Array(384).fill(0).map((_, i) => Math.sin(i * 0.1)) // Deterministic embedding
+                    },
+                    {
+                        id: 'force_test_doc_2', 
+                        title: 'Test Document 2 - Vector Databases',
+                        content: 'Vector databases store high-dimensional vectors that represent semantic meaning. They enable efficient similarity search and retrieval of related content.',
+                        sourceType: 'LocalFiles',
+                        department: 'Engineering',
+                        embedding: Array(384).fill(0).map((_, i) => Math.cos(i * 0.1)) // Deterministic embedding
+                    },
+                    {
+                        id: 'force_test_doc_3',
+                        title: 'Test Document 3 - ChromaDB Features',
+                        content: 'ChromaDB provides efficient storage and retrieval of vector embeddings with support for various distance metrics and filtering capabilities.',
+                        sourceType: 'LocalFiles',
+                        department: 'Engineering',
+                        embedding: Array(384).fill(0).map((_, i) => Math.sin(i * 0.2)) // Deterministic embedding
+                    }
+                ];
+
+                console.log('🎯 Forcing documents to ChromaGemma with config:', store.config);
+                
+                // Create vector store manager and force add documents
+                const vectorStoreManager = new VectorStoreManager(store.config);
+                await vectorStoreManager.addDocuments(testDocs);
+
+                resultDiv.innerHTML = `
+                    <div class="success">
+                        ✅ Successfully forced ${testDocs.length} documents to ChromaGemma!
+                        <br><strong>Store:</strong> ${store.name}
+                        <br><strong>Path:</strong> ${store.config.connectionString}
+                        <br><strong>Expected File:</strong> ${store.config.connectionString}/collection.json
+                        <br><br>Check the file to see the embedded data!
+                    </div>
+                `;
+
+            } catch (error) {
+                console.error('Error forcing documents to ChromaGemma:', error);
+                resultDiv.innerHTML = `<div class="error">❌ Failed: ${error.message}</div>`;
+            }
+        };
+
+        // Verify files
+        window.verifyFiles = async function() {
+            const resultDiv = document.getElementById('verifyResult');
+            
+            try {
+                const store = getChromaGemmaStore();
+                if (!store) {
+                    resultDiv.innerHTML = '<div class="error">❌ ChromaGemma store not found</div>';
+                    return;
+                }
+
+                const manager = new VectorStoreManager(store.config);
+                const stats = await manager.getStats();
+                
+                resultDiv.innerHTML = `
+                    <div class="success">
+                        <h4>🎯 ChromaGemma Collection Status</h4>
+                        <p><strong>Documents:</strong> ${stats.count}</p>
+                        <p><strong>Size:</strong> ${stats.size}</p>
+                        <p><strong>Path:</strong> ${store.config.connectionString}</p>
+                        <br>
+                        <strong>📁 Check this file:</strong> 
+                        <code>./vectorstores/chroma/ChromaGemma/collection.json</code>
+                        <br>
+                        You should now see data in the <code>documents</code> and <code>embeddings</code> arrays!
+                        <br><br>
+                        <strong>If the file is still empty:</strong><br>
+                        1. Check browser console for errors<br>
+                        2. Verify vector-store-server.cjs is running on port 3002<br>
+                        3. Check FileStorageManager is working correctly
+                    </div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Failed to verify: ${error.message}</div>`;
+            }
+        };
+    </script>
+</body>
+</html>

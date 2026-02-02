@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Test Embeddings</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ccc; border-radius: 8px; }
+        .result { margin: 10px 0; padding: 10px; border-radius: 4px; }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Add Test Embeddings to ChromaGemma</h1>
+    
+    <div class="test-section">
+        <h2>Current Status</h2>
+        <button onclick="checkCurrentStatus()">Check ChromaGemma Status</button>
+        <div id="statusResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Add Test Documents with Embeddings</h2>
+        <button onclick="addTestEmbeddings()">Add Test Documents</button>
+        <div id="addResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Verify Results</h2>
+        <button onclick="verifyResults()">Check Updated Collection</button>
+        <div id="verifyResult" class="result"></div>
+    </div>
+
+    <script type="module">
+        // Import the services we need
+        import { userVectorStoreManager } from './services/userVectorStoreManager.js';
+        import { VectorStoreManager } from './services/vectorStoreManager.js';
+
+        // Make functions available globally
+        window.userVectorStoreManager = userVectorStoreManager;
+        window.VectorStoreManager = VectorStoreManager;
+
+        // Get the ChromaGemma store
+        window.getChromaGemmaStore = function() {
+            const stores = userVectorStoreManager.getVectorStores();
+            return stores.find(store => store.name === 'ChromaGemma');
+        };
+
+        // Check current status
+        window.checkCurrentStatus = async function() {
+            const resultDiv = document.getElementById('statusResult');
+            
+            try {
+                const store = getChromaGemmaStore();
+                if (!store) {
+                    resultDiv.innerHTML = '<div class="error">❌ ChromaGemma store not found</div>';
+                    return;
+                }
+
+                const manager = new VectorStoreManager(store.config);
+                const stats = await manager.getStats();
+                
+                resultDiv.innerHTML = `
+                    <div class="info">
+                        <h4>📊 ChromaGemma Store Status</h4>
+                        <p><strong>Name:</strong> ${store.name}</p>
+                        <p><strong>Type:</strong> ${store.config.type}</p>
+                        <p><strong>Path:</strong> ${store.config.connectionString}</p>
+                        <p><strong>Documents:</strong> ${stats.count}</p>
+                        <p><strong>Size:</strong> ${stats.size}</p>
+                    </div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Failed to check status: ${error.message}</div>`;
+            }
+        };
+
+        // Add test embeddings
+        window.addTestEmbeddings = async function() {
+            const resultDiv = document.getElementById('addResult');
+            
+            try {
+                const store = getChromaGemmaStore();
+                if (!store) {
+                    resultDiv.innerHTML = '<div class="error">❌ ChromaGemma store not found</div>';
+                    return;
+                }
+
+                // Create test documents with embeddings
+                const testDocs = [
+                    {
+                        id: 'test_doc_1',
+                        title: 'AI and Machine Learning',
+                        content: 'Artificial intelligence and machine learning are transforming how we process and understand data. Neural networks can learn complex patterns from large datasets.',
+                        sourceType: 'LocalFiles',
+                        department: 'Engineering',
+                        embedding: Array(384).fill(0).map(() => Math.random() - 0.5) // Random embedding for testing
+                    },
+                    {
+                        id: 'test_doc_2',
+                        title: 'Vector Databases',
+                        content: 'Vector databases are designed to efficiently store and query high-dimensional vectors. They enable similarity search and retrieval of similar items based on vector embeddings.',
+                        sourceType: 'LocalFiles',
+                        department: 'Engineering',
+                        embedding: Array(384).fill(0).map(() => Math.random() - 0.5) // Random embedding for testing
+                    },
+                    {
+                        id: 'test_doc_3',
+                        title: 'ChromaDB Features',
+                        content: 'ChromaDB is an open-source vector database that provides efficient storage and retrieval of vector embeddings. It supports various distance metrics and filtering capabilities.',
+                        sourceType: 'LocalFiles',
+                        department: 'Engineering',
+                        embedding: Array(384).fill(0).map(() => Math.random() - 0.5) // Random embedding for testing
+                    }
+                ];
+
+                resultDiv.innerHTML = '<div class="info">🔄 Adding test documents with embeddings...</div>';
+
+                const manager = new VectorStoreManager(store.config);
+                await manager.addDocuments(testDocs);
+
+                resultDiv.innerHTML = `
+                    <div class="success">
+                        ✅ Successfully added ${testDocs.length} documents with embeddings to ChromaGemma!
+                        <br>Check the collection.json file to see the embedded data.
+                    </div>
+                `;
+
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Failed to add test embeddings: ${error.message}</div>`;
+            }
+        };
+
+        // Verify results
+        window.verifyResults = async function() {
+            const resultDiv = document.getElementById('verifyResult');
+            
+            try {
+                const store = getChromaGemmaStore();
+                if (!store) {
+                    resultDiv.innerHTML = '<div class="error">❌ ChromaGemma store not found</div>';
+                    return;
+                }
+
+                const manager = new VectorStoreManager(store.config);
+                const stats = await manager.getStats();
+                
+                resultDiv.innerHTML = `
+                    <div class="success">
+                        <h4>🎯 Updated ChromaGemma Collection</h4>
+                        <p><strong>Documents:</strong> ${stats.count}</p>
+                        <p><strong>Size:</strong> ${stats.size}</p>
+                        <p><strong>Path:</strong> ${store.config.connectionString}</p>
+                        <br>
+                        <strong>📁 Check the file:</strong> 
+                        <code>./vectorstores/chroma/ChromaGemma/collection.json</code>
+                        <br>
+                        You should now see data in the <code>documents</code> and <code>embeddings</code> arrays!
+                    </div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Failed to verify results: ${error.message}</div>`;
+            }
+        };
+    </script>
+</body>
+</html>

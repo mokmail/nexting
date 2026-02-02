@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Storage Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .section {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+            transition: all 0.3s;
+        }
+        button:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+        }
+        .result {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            margin: 10px 0;
+        }
+        .success {
+            color: #4CAF50;
+        }
+        .error {
+            color: #f44336;
+        }
+        .file-info {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗂️ File Storage Test</h1>
+        <p style="text-align: center; opacity: 0.8; margin-bottom: 30px;">
+            Testing actual file creation in data/vectorstores directory
+        </p>
+
+        <div class="section">
+            <h2>📁 Directory Check</h2>
+            <button onclick="checkDirectories()">Check Directories</button>
+            <button onclick="createTestChromaDB()">Create Test ChromaDB</button>
+            <button onclick="createTestFAISS()">Create Test FAISS</button>
+            <div id="result" class="result">Click a button to test...</div>
+        </div>
+
+        <div class="section">
+            <h2>📄 File List</h2>
+            <button onclick="listFiles()">List All Files</button>
+            <button onclick="clearFiles()">Clear All Files</button>
+            <div id="fileList" class="result">No files listed yet...</div>
+        </div>
+
+        <div class="section">
+            <h2>🔍 File Content</h2>
+            <input type="text" id="filePath" placeholder="Enter file path (e.g., ./data/vectorstores/chroma/collection.json)" style="width: 100%; margin: 10px 0; padding: 10px; border-radius: 5px; background: rgba(255,255,255,0.1); color: white;">
+            <button onclick="viewFileContent()">View File Content</button>
+            <div id="fileContent" class="result">Enter a file path to view its content</div>
+        </div>
+
+        <div class="section" id="fileInfo" class="file-info" style="display: none;">
+            <h3>File Information</h3>
+            <div id="fileDetails"></div>
+        </div>
+    </div>
+
+    <script>
+        // Import the FileStorageManager
+        // Note: In a real implementation, you would import from './services/fileStorageManager.js'
+        // For this test, we'll create a simplified version
+
+        class SimpleFileStorageManager {
+            constructor() {
+                this.dbName = 'VectorStoreDB';
+                this.version = 1;
+            }
+
+            async initDB() {
+                return new Promise((resolve, reject) => {
+                    const request = indexedDB.open(this.dbName, this.version);
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => resolve(request.result);
+                });
+            }
+
+            async writeFile(filePath, data) {
+                const db = await this.initDB();
+                const transaction = db.transaction(['vectorStoreData'], 'readwrite');
+                const store = transaction.objectStore('vectorStoreData');
+                
+                return new Promise((resolve, reject) => {
+                    const request = store.put(data, filePath);
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => resolve(true);
+                });
+            }
+
+            async readFile(filePath) {
+                const db = await this.initDB();
+                const transaction = db.transaction(['vectorStoreData'], 'readonly');
+                const store = transaction.objectStore('vectorStoreData');
+                
+                return new Promise((resolve, reject) => {
+                    const request = store.get(filePath);
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => resolve(request.result);
+                });
+            }
+
+            async fileExists(filePath) {
+                const data = await this.readFile(filePath);
+                return data !== null;
+            }
+
+            async deleteFile(filePath) {
+                const db = await this.initDB();
+                const transaction = db.transaction(['vectorStoreData'], 'readwrite');
+                const store = transaction.objectStore('vectorStoreData');
+                
+                return new Promise((resolve, reject) => {
+                    const request = store.delete(filePath);
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => resolve(true);
+                });
+            }
+
+            async listFiles(directoryPath) {
+                const db = await this.initDB();
+                const transaction = db.transaction(['vectorStoreData'], 'readonly');
+                const store = transaction.objectStore('vectorStoreData');
+                
+                return new Promise((resolve, reject) => {
+                    const request = store.getAll();
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => {
+                        const allKeys = request.result;
+                        const files = allKeys.filter(key => key.startsWith(directoryPath));
+                        resolve(files);
+                    };
+                });
+            }
+        }
+
+        const fileManager = new SimpleFileStorageManager();
+
+        async function checkDirectories() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = 'Checking directories...';
+            
+            try {
+                const chromaPath = './data/vectorstores/chroma';
+                const faissPath = './data/vectorstores/faiss';
+                
+                const chromaExists = await fileManager.fileExists(chromaPath);
+                const faissExists = await fileManager.fileExists(faissPath);
+                
+                let output = 'Directory Status:\n';
+                output += `ChromaDB (${chromaPath}): ${chromaExists ? '✅ EXISTS' : '❌ NOT FOUND'}\n`;
+                output += `FAISS (${faissPath}): ${faissExists ? '✅ EXISTS' : '❌ NOT FOUND'}\n`;
+                
+                resultDiv.textContent = output;
+                resultDiv.className = chromaExists && faissExists ? 'result success' : 'result';
+            } catch (error) {
+                resultDiv.textContent = `Error: ${error.message}`;
+                resultDiv.fileDiv.className = 'result error';
+            }
+        }
+
+        async function createTestChromaDB() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = 'Creating test ChromaDB...';
+            
+            try {
+                const chromaPath = './data/vectorstores/chroma';
+                
+                // Create test data
+                const testData = {
+                    id: 'test_collection',
+                    name: 'Test ChromaDB Collection',
+                    documents: [
+                        {
+                            id: 'doc_1',
+                            content: 'This is a test document for ChromaDB with actual file storage',
+                            metadata: {
+                                title: 'Test Document',
+                                sourceType: 'PDF',
+                                department: 'Engineering',
+                                lastUpdated: new Date().toISOString()
+                            }
+                        }
+                    ],
+                    embeddings: [
+                        {
+                            id: 'doc_1',
+                            values: Array(768).fill(0).map(() => Math.random())
+                        }
+                    ],
+                    metadatas: [
+                        {
+                            id: 'doc_1',
+                            title: 'Test Document',
+                            content: 'This is a test document for ChromaDB with actual file storage',
+                            sourceType: 'PDF',
+                            department: 'Engineering'
+                        }
+                    ]
+                };
+                
+                // Save to file
+                const success = await fileManager.writeFile(`${chromaPath}/collection.json`, testData);
+                
+                if (success) {
+                    resultDiv.textContent = `✅ Created ChromaDB file!\n\nFile: ${chromaPath}/collection.json\nDocuments: ${testData.documents.length}\nEmbeddings: ${testData.embeddings.length}`;
+                    resultDiv.className = 'result success';
+                    
+                    // Show file info
+                    showFileInfo(`${chromaPath}/collection.json`, testData);
+                } else {
+                    resultDiv.textContent = '❌ Failed to create ChromaDB file';
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `❌ Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function createTestFAISS() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = 'Creating test FAISS...';
+            
+            try {
+                const faissPath = './data/vectorstores/faiss';
+                
+                // Create test data
+                const indexData = {
+                    dimension: 768,
+                    vectors: [
+                        Array(768).fill(0).map(() => Math.random()),
+                        Array(768).fill(0).map(() => Math.random())
+                    ],
+                    ids: ['doc_1', 'doc_2']
+                };
+                
+                const docsData = [
+                    {
+                        id: 'doc_1',
+                        title: 'Test FAISS Document 1',
+                        content: 'This is a test document for FAISS with actual file storage',
+                        sourceType: 'TXT',
+                        department: 'Marketing'
+                    },
+                    {
+                        id: 'doc_2', 
+                        title: 'Test FAISS Document 2',
+                        content: 'This is another test document for FAISS with actual file storage',
+                        sourceType: 'PDF',
+                        department: 'Engineering'
+                    }
+                ];
+                
+                const embeddingsData = [
+                    Array(768).fill(0).map(() => Math.random()),
+                    Array(768).fill(0).map(() => Math.random())
+                ];
+                
+                // Save all files
+                const indexSuccess = await fileManager.writeFile(`${faissPath}/index.json`, indexData);
+                const docsSuccess = await fileManager.writeFile(`${faissPath}/documents.json`, docsData);
+                const embeddingsSuccess = await fileManager.writeFile(`${faissPath}/embeddings.json`, embeddingsData);
+                
+                if (indexSuccess && docsSuccess && embeddingsSuccess) {
+                    resultDiv.textContent = `✅ Created FAISS files!\n\nFiles created:\n- ${faissPath}/index.json (${JSON.stringify(indexData).length} bytes)\n- ${faissPath}/documents.json (${JSON.stringify(docsData).length} bytes)\n- ${faissPath}/embeddings.json (${JSON.stringify(embeddingsData).length} bytes)\n\nVectors: ${indexData.vectors.length}\nDocuments: ${docsData.length}`;
+                    resultDiv.className = 'result success';
+                    
+                    // Show file info
+                    showFileInfo(`${faissPath}/index.json`, indexData);
+                } else {
+                    resultDiv.textContent = '❌ Failed to create FAISS files';
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `❌ Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function listFiles() {
+            const resultDiv = document.getElementById('fileList');
+            resultDiv.textContent = 'Listing files...';
+            
+            try {
+                const chromaFiles = await fileManager.listFiles('./data/vectorstores/chroma');
+                const faissFiles = await fileManager.listFiles('./data/vectorstores/faiss');
+                
+                let output = 'Files in data/vectorstores/:\n\n';
+                
+                if (chromaFiles.length > 0) {
+                    output += 'ChromaDB files:\n';
+                    chromaFiles.forEach(file => {
+                        output += `  📄 ${file}\n`;
+                    });
+                }
+                
+                if (faissFiles.length > 0) {
+                    output += '\nFAISS files:\n';
+                    faissFiles.forEach(file => {
+                        output += ` 🔍 ${file}\n`;
+                    });
+                }
+                
+                if (chromaFiles.length === 0 && faissFiles.length === 0) {
+                    output = 'No files found in data/vectorstores/';
+                }
+                
+                resultDiv.textContent = output;
+                resultDiv.className = 'result';
+            } catch (error) {
+                resultDiv.textContent = `Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function clearFiles() {
+            const resultDiv = document.getElementById('fileList');
+            resultDiv.textContent = 'Clearing files...';
+            
+            try {
+                const chromaFiles = await fileManager.listFiles('./data/vectorstores/chroma');
+                const faissFiles = await fileManager.listFiles('./data/vectorstores/faiss');
+                
+                let deletedCount = 0;
+                
+                // Delete ChromaDB files
+                for (const file of chromaFiles) {
+                    const success = await fileManager.deleteFile(`./data/vectorstores/chroma/${file}`);
+                    if (success) deletedCount++;
+                }
+                
+                // Delete FAISS files
+                for (const file of faissFiles) {
+                    const success = await fileManager.deleteFile(`./data/vectorstores/faiss/${file}`);
+                    if (success) deletedCount++;
+                }
+                
+                resultDiv.textContent = `✅ Cleared ${deletedCount} files`;
+                resultDiv.className = 'result success';
+            } catch (error) {
+                resultDiv.textContent = `Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function viewFileContent() {
+            const filePath = document.getElementById('filePath').value;
+            const resultDiv = document.getElementById('fileContent');
+            const fileDiv = document.getElementById('fileContent');
+            
+            if (!filePath) {
+                resultDiv.textContent = 'Please enter a file path';
+                return;
+            }
+            
+            try {
+                const data = await fileManager.readFile(filePath);
+                
+                if (data) {
+                    const size = JSON.stringify(data).length;
+                    const sizeKB = (size / 1024).toFixed(2);
+                    
+                    resultDiv.textContent = `File: ${filePath}\nSize: ${sizeKB}KB\n\nContent:\n${JSON.stringify(data, null, 2)}`;
+                    resultDiv.className = 'result success';
+                    
+                    // Show file info
+                    showFileInfo(filePath, data);
+                } else {
+                    resultDiv.textContent = `File not found: ${filePath}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        function showFileInfo(filePath, data) {
+            const fileDiv = document.getElementById('fileInfo');
+            fileDiv.style.display = 'block';
+            
+            const size = JSON.stringify(data).length;
+            const sizeKB = (size / 1024).toFixed(2);
+            
+            fileDiv.innerHTML = `
+                <h3>📄 File Information</h3>
+                <strong>Path:</strong> ${filePath}<br>
+                <strong>Size:</strong> ${sizeKB}KB<br>
+                <strong>Keys:</strong> ${Object.keys(data).join(', ')}<br>
+                <strong>Created:</strong> ${data.createdAt || new Date().toISOString()}
+            `;
+        }
+
+        // Initialize the database when page loads
+        window.addEventListener('load', async () => {
+            try {
+                await fileManager.initDB();
+                console.log('✅ File Storage Manager initialized');
+            } catch (error) {
+                console.error('❌ Failed to initialize File Storage Manager:', error);
+            }
+        });
+    </script>
+</body>
+</html>

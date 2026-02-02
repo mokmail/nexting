@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real File Creation Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .section {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+            transition: all 0.3s;
+        }
+        button:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+        }
+        .result {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            margin: 10px 0;
+        }
+        .success {
+            color: #4CAF50;
+        }
+        .error {
+            color: #f44336;
+        }
+        .server-status {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            text-align: center;
+        }
+        .online {
+            background: rgba(76, 175, 80, 0.3);
+            border: 1px solid rgba(76, 175, 80, 0.5);
+        }
+        .offline {
+            background: rgba(244, 67, 54, 0.3);
+            border: 1px solid rgba(244, 67, 54, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗂️ Real File Creation Test</h1>
+        <p style="text-align: center; opacity: 0.8; margin-bottom: 30px;">
+            Test creating actual database files via HTTP server
+        </p>
+
+        <div id="serverStatus" class="server-status">
+            Checking server status...
+        </div>
+
+        <div class="section">
+            <h2>📝 Create Test Vector Store</h2>
+            <button onclick="testChromaCreation()">Test ChromaDB Creation</button>
+            <button onclick="testFAISSCreation()">Test FAISS Creation</button>
+            <button onclick="testCustomStore()">Test Custom Store</button>
+            <div id="result" class="result">Click a button to test file creation...</div>
+        </div>
+
+        <div class="section">
+            <h2>📁 Check Created Files</h2>
+            <button onclick="checkChromaFiles()">Check ChromaDB Files</button>
+            <button onclick="checkFAISSFiles()">Check FAISS Files</button>
+            <button onclick="checkAllFiles()">Check All Files</button>
+            <div id="fileList" class="result">No files checked yet...</div>
+        </div>
+
+        <div class="section">
+            <h2>📊 Server Status</h2>
+            <button onclick="checkServerHealth()">Check Server Health</button>
+            <div id="serverHealth" class="result">Click to check server...</div>
+        </div>
+    </div>
+
+    <script>
+        const SERVER_URL = 'http://localhost:3002';
+
+        async function checkServerHealth() {
+            const statusDiv = document.getElementById('serverStatus');
+            const healthDiv = document.getElementById('serverHealth');
+            
+            try {
+                const response = await fetch(`${SERVER_URL}/health`);
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    statusDiv.className = 'server-status online';
+                    statusDiv.textContent = '✅ Server is ONLINE';
+                    healthDiv.textContent = `✅ Server Health: ${data.message}\n📁 Directory: ${data.directory}`;
+                    healthDiv.className = 'result success';
+                } else {
+                    throw new Error('Server health check failed');
+                }
+            } catch (error) {
+                statusDiv.className = 'server-status offline';
+                statusDiv.textContent = '❌ Server is OFFLINE';
+                healthDiv.textContent = `❌ Server Error: ${error.message}`;
+                healthDiv.className = 'result error';
+            }
+        }
+
+        async function testChromaCreation() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = 'Creating ChromaDB vector store...';
+            resultDiv.className = 'result';
+
+            try {
+                const storeData = {
+                    id: `test_chroma_${Date.now()}`,
+                    name: 'Test ChromaDB Store',
+                    description: 'Created via real file system test',
+                    type: 'chroma'
+                };
+
+                const response = await fetch(`${SERVER_URL}/create-vector-store`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(storeData)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    resultDiv.textContent = `✅ ChromaDB Store Created Successfully!\n\nStore ID: ${storeData.id}\nName: ${storeData.name}\nType: ${storeData.type}\nPath: ${data.path}\n\nFiles Created:\n${data.files.map(f => `  📄 ${f}`).join('\n')}`;
+                    resultDiv.className = 'result success';
+                    
+                    // Auto-check files after creation
+                    setTimeout(() => checkChromaFiles(), 1000);
+                } else {
+                    resultDiv.textContent = `❌ Failed to create ChromaDB store: ${data.error}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `❌ Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testFAISSCreation() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = 'Creating FAISS vector store...';
+            resultDiv.className = 'result';
+
+            try {
+                const storeData = {
+                    id: `test_faiss_${Date.now()}`,
+                    name: 'Test FAISS Store',
+                    description: 'Created via real file system test',
+                    type: 'faiss'
+                };
+
+                const response = await fetch(`${SERVER_URL}/create-vector-store`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(storeData)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    resultDiv.textContent = `✅ FAISS Store Created Successfully!\n\nStore ID: ${storeData.id}\nName: ${storeData.name}\nType: ${storeData.type}\nPath: ${data.path}\n\nFiles Created:\n${data.files.map(f => `  🔍 ${f}`).join('\n')}`;
+                    resultDiv.className = 'result success';
+                    
+                    // Auto-check files after creation
+                    setTimeout(() => checkFAISSFiles(), 1000);
+                } else {
+                    resultDiv.textContent = `❌ Failed to create FAISS store: ${data.error}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `❌ Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testCustomStore() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = 'Creating custom vector store...';
+            resultDiv.className = 'result';
+
+            try {
+                const storeData = {
+                    id: `test_custom_${Date.now()}`,
+                    name: 'My Custom Vector Store',
+                    description: 'This is a custom vector store created from the test page',
+                    type: 'chroma'
+                };
+
+                const response = await fetch(`${SERVER_URL}/create-vector-store`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(storeData)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    resultDiv.textContent = `✅ Custom Store Created Successfully!\n\nStore ID: ${storeData.id}\nName: ${storeData.name}\nDescription: ${storeData.description}\nType: ${storeData.type}\nPath: ${data.path}\n\nFiles Created:\n${data.files.map(f => `  📄 ${f}`).join('\n')}`;
+                    resultDiv.className = 'result success';
+                    
+                    // Auto-check files after creation
+                    setTimeout(() => checkAllFiles(), 1000);
+                } else {
+                    resultDiv.textContent = `❌ Failed to create custom store: ${data.error}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `❌ Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function checkChromaFiles() {
+            const resultDiv = document.getElementById('fileList');
+            resultDiv.textContent = 'Checking ChromaDB files...';
+            
+            try {
+                const response = await fetch(`${SERVER_URL}/list-files?dir=data/vectorstores/chroma`);
+                const data = await response.json();
+
+                if (data.success) {
+                    resultDiv.textContent = `📁 ChromaDB Files:\n\n${data.files.length > 0 ? data.files.join('\n') : 'No files found'}`;
+                    resultDiv.className = 'result';
+                } else {
+                    resultDiv.textContent = `❌ Failed to list files: ${data.error}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `❌ Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function checkFAISSFiles() {
+            const resultDiv = document.getElementById('fileList');
+            resultDiv.textContent = 'Checking FAISS files...';
+            
+            try {
+                const response = await fetch(`${SERVER_URL}/list-files?dir=data/vectorstores/faiss`);
+                const data = await response.json();
+
+                if (data.success) {
+                    resultDiv.textContent = `🔍 FAISS Files:\n\n${data.files.length > 0 ? data.files.join('\n') : 'No files found'}`;
+                    resultDiv.className = 'result';
+                } else {
+                    resultDiv.textContent = `❌ Failed to list files: ${data.error}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `❌ Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function checkAllFiles() {
+            const resultDiv = document.getElementById('fileList');
+            resultDiv.textContent = 'Checking all vector store files...';
+            
+            try {
+                const [chromaResponse, faissResponse] = await Promise.all([
+                    fetch(`${SERVER_URL}/list-files?dir=data/vectorstores/chroma`),
+                    fetch(`${SERVER_URL}/list-files?dir=data/vectorstores/faiss`)
+                ]);
+
+                const chromaData = await chromaResponse.json();
+                const faissData = await faissResponse.json();
+
+                let output = '📁 All Vector Store Files:\n\n';
+                
+                if (chromaData.success && chromaData.files.length > 0) {
+                    output += '📄 ChromaDB Files:\n';
+                    output += chromaData.files.map(file => `  ${file}`).join('\n') + '\n';
+                }
+                
+                if (faissData.success && faissData.files.length > 0) {
+                    output += '🔍 FAISS Files:\n';
+                    output += faissData.files.map(file => `  ${file}`).join('\n');
+                }
+
+                if (chromaData.files.length === 0 && faissData.files.length === 0) {
+                    output += 'No vector store files found.\n\nCreate a vector store to see files appear here!';
+                }
+
+                resultDiv.textContent = output;
+                resultDiv.className = 'result';
+            } catch (error) {
+                resultDiv.textContent = `❌ Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // Check server status on page load
+        window.addEventListener('load', checkServerHealth);
+    </script>
+</body>
+</html>

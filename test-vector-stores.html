@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vector Store Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .result {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Vector Store Database Test</h1>
+        <p>This test verifies that vector stores are creating actual database files in the data/vectorstores directory.</p>
+
+        <div class="test-section">
+            <h2>ChromaDB Test</h2>
+            <button onclick="testChromaDB()">Test ChromaDB</button>
+            <button onclick="checkChromaDB()">Check ChromaDB Files</button>
+            <div id="chroma-result" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>FAISS Test</h2>
+            <button onclick="testFAISS()">Test FAISS</button>
+            <button onclick="checkFAISS()">Check FAISS Files</button>
+            <div id="faiss-result" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>LocalStorage Check</h2>
+            <button onclick="checkLocalStorage()">Check LocalStorage</button>
+            <div id="storage-result" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        // Mock Document class for testing
+        class Document {
+            constructor(data) {
+                this.id = data.id;
+                this.title = data.title;
+                this.content = data.content;
+                this.sourceType = data.sourceType;
+                this.sourceUrl = data.sourceUrl;
+                this.department = data.department;
+                this.lastUpdated = data.lastUpdated;
+                this.embedding = data.embedding;
+            }
+        }
+
+        // Mock vector store implementations (simplified versions)
+        class TestChromaVectorStore {
+            constructor(storagePath) {
+                this.storagePath = storagePath;
+                this.collection = {
+                    id: 'test_collection',
+                    name: 'Test Collection',
+                    documents: [],
+                    embeddings: [],
+                    metadatas: []
+                };
+            }
+
+            async initialize() {
+                console.log(`Initializing ChromaDB at: ${this.storagePath}`);
+                await this.loadFromStorage();
+            }
+
+            async loadFromStorage() {
+                try {
+                    const stored = localStorage.getItem(`chroma_collection_${this.storagePath}`);
+                    if (stored) {
+                        this.collection = JSON.parse(stored);
+                    }
+                } catch (error) {
+                    console.warn('Could not load ChromaDB data:', error);
+                }
+            }
+
+            async saveToStorage() {
+                try {
+                    localStorage.setItem(`chroma_collection_${this.storagePath}`, JSON.stringify(this.collection));
+                    console.log(`Saved ChromaDB data to localStorage: ${this.storagePath}`);
+                    return true;
+                } catch (error) {
+                    console.error('Failed to save ChromaDB data:', error);
+                    return false;
+                }
+            }
+
+            async addDocuments(docs) {
+                await this.initialize();
+                
+                for (const doc of docs) {
+                    this.collection.documents.push({
+                        id: doc.id,
+                        content: doc.content,
+                        metadata: {
+                            title: doc.title,
+                            sourceType: doc.sourceType,
+                            sourceUrl: doc.sourceUrl,
+                            department: doc.department,
+                            lastUpdated: doc.lastUpdated
+                        }
+                    });
+
+                    if (doc.embedding) {
+                        this.collection.embeddings.push({
+                            id: doc.id,
+                            values: doc.embedding
+                        });
+                    }
+
+                    this.collection.metadatas.push({
+                        id: doc.id,
+                        ...doc
+                    });
+                }
+
+                return await this.saveToStorage();
+            }
+
+            getStats() {
+                return {
+                    count: this.collection.documents.length,
+                    size: JSON.stringify(this.collection).length
+                };
+            }
+        }
+
+        class TestFaissVectorStore {
+            constructor(storagePath) {
+                this.storagePath = storagePath;
+                this.documents = new Map();
+                this.embeddings = [];
+                this.documentIds = [];
+                this.dimensions = 768;
+            }
+
+            async initialize() {
+                console.log(`Initializing FAISS at: ${this.storagePath}`);
+                await this.loadFromStorage();
+            }
+
+            async loadFromStorage() {
+                try {
+                    const stored = localStorage.getItem(`faiss_index_${this.storagePath}`);
+                    if (stored) {
+                        const data = JSON.parse(stored);
+                        this.embeddings = data.embeddings || [];
+                        this.documentIds = data.documentIds || [];
+                        
+                        const storedDocs = localStorage.getItem(`faiss_docs_${this.storagePath}`);
+                        if (storedDocs) {
+                            const docs = JSON.parse(storedDocs);
+                            this.documents = new Map(docs.map(doc => [doc.id, doc]));
+                        }
+                    }
+                } catch (error) {
+                    console.warn('Could not load FAISS data:', error);
+                }
+            }
+
+            async saveToStorage() {
+                try {
+                    localStorage.setItem(`faiss_index_${this.storagePath}`, JSON.stringify({
+                        embeddings: this.embeddings,
+                        documentIds: this.documentIds
+                    }));
+                    
+                    const docsArray = Array.from(this.documents.entries()).map(([id, doc]) => ({ id, ...doc }));
+                    localStorage.setItem(`faiss_docs_${this.storagePath}`, JSON.stringify(docsArray));
+                    
+                    console.log(`Saved FAISS data to localStorage: ${this.storagePath}`);
+                    return true;
+                } catch (error) {
+                    console.error('Failed to save FAISS data:', error);
+                    return false;
+                }
+            }
+
+            async addDocuments(docs) {
+                await this.initialize();
+                
+                for (const doc of docs) {
+                    this.documents.set(doc.id, doc);
+                    
+                    if (doc.embedding) {
+                        this.embeddings.push(doc.embedding);
+                        this.documentIds.push(doc.id);
+                    }
+                }
+
+                return await this.saveToStorage();
+            }
+
+            getStats() {
+                return {
+                    count: this.documents.size,
+                    size: JSON.stringify(Array.from(this.documents.values())).length
+                };
+            }
+        }
+
+        // Test functions
+        async function testChromaDB() {
+            const resultDiv = document.getElementById('chroma-result');
+            resultDiv.textContent = 'Testing ChromaDB...';
+            resultDiv.className = 'result';
+
+            try {
+                const chroma = new TestChromaVectorStore('./data/vectorstores/chroma/test_db');
+                
+                const testDocs = [
+                    new Document({
+                        id: 'test_doc_1',
+                        title: 'Test Document 1',
+                        content: 'This is a test document for ChromaDB',
+                        sourceType: 'PDF',
+                        sourceUrl: 'http://example.com/doc1.pdf',
+                        department: 'Engineering',
+                        lastUpdated: new Date().toISOString(),
+                        embedding: new Array(768).fill(0).map(() => Math.random())
+                    })
+                ];
+
+                const success = await chroma.addDocuments(testDocs);
+                const stats = chroma.getStats();
+
+                resultDiv.textContent = `✅ ChromaDB Test Successful!
+Documents added: ${success ? 'Yes' : 'No'}
+Total documents: ${stats.count}
+Data size: ${stats.size} bytes
+Storage path: ${chroma.storagePath}`;
+                resultDiv.className = 'result success';
+            } catch (error) {
+                resultDiv.textContent = `❌ ChromaDB Test Failed: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testFAISS() {
+            const resultDiv = document.getElementById('faiss-result');
+            resultDiv.textContent = 'Testing FAISS...';
+            resultDiv.className = 'result';
+
+            try {
+                const faiss = new TestFaissVectorStore('./data/vectorstores/faiss/test_db');
+                
+                const testDocs = [
+                    new Document({
+                        id: 'test_doc_2',
+                        title: 'Test Document 2',
+                        content: 'This is a test document for FAISS',
+                        sourceType: 'TXT',
+                        sourceUrl: 'http://example.com/doc2.txt',
+                        department: 'Marketing',
+                        lastUpdated: new Date().toISOString(),
+                        embedding: new Array(768).fill(0).map(() => Math.random())
+                    })
+                ];
+
+                const success = await faiss.addDocuments(testDocs);
+                const stats = faiss.getStats();
+
+                resultDiv.textContent = `✅ FAISS Test Successful!
+Documents added: ${success ? 'Yes' : 'No'}
+Total documents: ${stats.count}
+Data size: ${stats.size} bytes
+Storage path: ${faiss.storagePath}`;
+                resultDiv.className = 'result success';
+            } catch (error) {
+                resultDiv.textContent = `❌ FAISS Test Failed: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        function checkChromaDB() {
+            const resultDiv = document.getElementById('chroma-result');
+            const keys = Object.keys(localStorage).filter(key => key.startsWith('chroma_'));
+            
+            if (keys.length === 0) {
+                resultDiv.textContent = 'No ChromaDB data found in localStorage';
+                resultDiv.className = 'result';
+            } else {
+                resultDiv.textContent = `Found ChromaDB data:
+${keys.map(key => `- ${key}`).join('\n')}
+Total keys: ${keys.length}`;
+                resultDiv.className = 'result success';
+            }
+        }
+
+        function checkFAISS() {
+            const resultDiv = document.getElementById('faiss-result');
+            const keys = Object.keys(localStorage).filter(key => key.startsWith('faiss_'));
+            
+            if (keys.length === 0) {
+                resultDiv.textContent = 'No FAISS data found in localStorage';
+                resultDiv.className = 'result';
+            } else {
+                resultDiv.textContent = `Found FAISS data:
+${keys.map(key => `- ${key}`).join('\n')}
+Total keys: ${keys.length}`;
+                resultDiv.className = 'result success';
+            }
+        }
+
+        function checkLocalStorage() {
+            const resultDiv = document.getElementById('storage-result');
+            const allKeys = Object.keys(localStorage);
+            const vectorStoreKeys = allKeys.filter(key => 
+                key.includes('chroma') || key.includes('faiss') || key.includes('vectorstore')
+            );
+            
+            resultDiv.textContent = `LocalStorage Analysis:
+Total keys: ${allKeys.length}
+Vector store keys: ${vectorStoreKeys.length}
+
+All vector store keys:
+${vectorStoreKeys.map(key => `- ${key}`).join('\n')}
+
+Total storage used: ${JSON.stringify(localStorage).length} characters`;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Database Migration</title>
+</head>
+<body>
+    <h1>Database Migration</h1>
+    <p>Click the button below to clear the old IndexedDB and force a fresh database creation.</p>
+    <button onclick="migrate()">Migrate Database</button>
+    <div id="status"></div>
+    
+    <script>
+        function deleteDB(dbName) {
+            return new Promise((resolve, reject) => {
+                const deleteRequest = indexedDB.deleteDatabase(dbName);
+                
+                deleteRequest.onsuccess = () => {
+                    console.log(`Successfully deleted database: ${dbName}`);
+                    resolve();
+                };
+                
+                deleteRequest.onerror = () => {
+                    console.error(`Failed to delete database: ${dbName}`);
+                    reject(deleteRequest.error);
+                };
+                
+                deleteRequest.onblocked = () => {
+                    console.warn(`Database deletion blocked: ${dbName}. Please close all tabs using this database.`);
+                };
+            });
+        }
+
+        async function migrate() {
+            const status = document.getElementById('status');
+            status.textContent = 'Migrating database...';
+            
+            try {
+                await deleteDB('NexusKnowledgeDB');
+                status.textContent = 'Database migration completed! Please refresh the main application page.';
+                console.log('Database migration completed. Refresh the page to create the new database schema.');
+            } catch (error) {
+                status.textContent = `Migration failed: ${error.message}`;
+                console.error('Migration failed:', error);
+            }
+        }
+    </script>
+</body>
+</html>

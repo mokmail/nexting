@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vector Store Database Viewer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .section {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+            transition: all 0.3s;
+        }
+        button:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+        }
+        .data-display {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            margin: 10px 0;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #4CAF50;
+        }
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+        .key-list {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .key-item {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-family: monospace;
+            font-size: 11px;
+        }
+        .key-item:last-child {
+            border-bottom: none;
+        }
+        .success {
+            color: #4CAF50;
+        }
+        .error {
+            color: #f44336;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗂️ Vector Store Database Viewer</h1>
+        <p style="text-align: center; opacity: 0.8; margin-bottom: 30px;">
+            View your actual database data stored in browser localStorage
+        </p>
+
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <div class="stat-number" id="totalKeys">0</div>
+                <div class="stat-label">Total Keys</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="chromaKeys">0</div>
+                <div class="stat-label">ChromaDB Keys</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="faissKeys">0</div>
+                <div class="stat-label">FAISS Keys</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="totalSize">0</div>
+                <div class="stat-label">Total Size (KB)</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>🔍 Database Keys</h2>
+            <button onclick="showAllKeys()">Show All Keys</button>
+            <button onclick="showChromaKeys()">Show ChromaDB Only</button>
+            <button onclick="showFaissKeys()">Show FAISS Only</button>
+            <button onclick="clearAllData()">Clear All Data</button>
+            <div id="keysList" class="key-list"></div>
+        </div>
+
+        <div class="section">
+            <h2>📊 ChromaDB Data</h2>
+            <button onclick="showChromaData()">Load ChromaDB Data</button>
+            <button onclick="createTestChromaData()">Create Test Data</button>
+            <div id="chromaData" class="data-display">No ChromaDB data found</div>
+        </div>
+
+        <div class="section">
+            <h2>🔍 FAISS Data</h2>
+            <button onclick="showFaissData()">Load FAISS Data</button>
+            <button onclick="createTestFaissData()">Create Test Data</button>
+            <div id="faissData" class="data-display">No FAISS data found</div>
+        </div>
+
+        <div class="section">
+            <h2>ℹ️ Information</h2>
+            <div style="background: rgba(255, 255, 255, 0.1); padding: 20px; border-radius: 8px;">
+                <h3>📍 Where is the data actually stored?</h3>
+                <p>The vector stores use <strong>browser localStorage</strong>, not files on disk.</p>
+                
+                <h3>🌐 How to access:</h3>
+                <ol>
+                    <li>Open browser DevTools (F12)</li>
+                    <li>Go to Application → Local Storage</li>
+                    <li>Look for keys starting with "chroma_" or "faiss_"</li>
+                </ol>
+                
+                <h3>📁 Why no files in data/vectorstores/?</h3>
+                <p>Browsers don't allow direct file system access for security. The directories are placeholders for organization.</p>
+                
+                <h3>💾 Data persistence:</h3>
+                <p>Data persists across browser sessions in localStorage until cleared.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function updateStats() {
+            const allKeys = Object.keys(localStorage);
+            const chromaKeys = allKeys.filter(key => key.includes('chroma'));
+            const faissKeys = allKeys.filter(key => key.includes('faiss'));
+            
+            let totalSize = 0;
+            allKeys.forEach(key => {
+                totalSize += localStorage.getItem(key)?.length || 0;
+            });
+            
+            document.getElementById('totalKeys').textContent = allKeys.length;
+            document.getElementById('chromaKeys').textContent = chromaKeys.length;
+            document.getElementById('faissKeys').textContent = faissKeys.length;
+            document.getElementById('totalSize').textContent = Math.round(totalSize / 1024);
+        }
+
+        function showAllKeys() {
+            const keys = Object.keys(localStorage);
+            const keysList = document.getElementById('keysList');
+            
+            if (keys.length === 0) {
+                keysList.innerHTML = '<div class="error">No keys found in localStorage</div>';
+                return;
+            }
+            
+            keysList.innerHTML = keys.map(key => {
+                const size = localStorage.getItem(key)?.length || 0;
+                const type = key.includes('chroma') ? 'success' : key.includes('faiss') ? 'success' : '';
+                return `<div class="key-item ${type}">${key} (${size} bytes)</div>`;
+            }).join('');
+        }
+
+        function showChromaKeys() {
+            const keys = Object.keys(localStorage).filter(key => key.includes('chroma'));
+            const keysList = document.getElementById('keysList');
+            
+            if (keys.length === 0) {
+                keysList.innerHTML = '<div class="error">No ChromaDB keys found</div>';
+                return;
+            }
+            
+            keysList.innerHTML = keys.map(key => {
+                const size = localStorage.getItem(key)?.length || 0;
+                return `<div class="key-item success">📄 ${key} (${size} bytes)</div>`;
+            }).join('');
+        }
+
+        function showFaissKeys() {
+            const keys = Object.keys(localStorage).filter(key => key.includes('faiss'));
+            const keysList = document.getElementById('keysList');
+            
+            if (keys.length === 0) {
+                keysList.innerHTML = '<div class="error">No FAISS keys found</div>';
+                return;
+            }
+            
+            keysList.innerHTML = keys.map(key => {
+                const size = localStorage.getItem(key)?.length || 0;
+                return `<div class="key-item success">🔍 ${key} (${size} bytes)</div>`;
+            }).join('');
+        }
+
+        function showChromaData() {
+            const chromaKeys = Object.keys(localStorage).filter(key => key.includes('chroma'));
+            const dataDiv = document.getElementById('chromaData');
+            
+            if (chromaKeys.length === 0) {
+                dataDiv.textContent = 'No ChromaDB data found';
+                dataDiv.className = 'data-display';
+                return;
+            }
+            
+            const data = {};
+            chromaKeys.forEach(key => {
+                try {
+                    data[key] = JSON.parse(localStorage.getItem(key));
+                } catch (e) {
+                    data[key] = 'Error parsing data';
+                }
+            });
+            
+            dataDiv.textContent = JSON.stringify(data, null, 2);
+            dataDiv.className = 'data-display';
+        }
+
+        function showFaissData() {
+            const faissKeys = Object.keys(localStorage).filter(key => key.includes('faiss'));
+            const dataDiv = document.getElementById('faissData');
+            
+            if (faissKeys.length === 0) {
+                dataDiv.textContent = 'No FAISS data found';
+                dataDiv.className = 'data-display';
+                return;
+            }
+            
+            const data = {};
+            faissKeys.forEach(key => {
+                try {
+                    data[key] = JSON.parse(localStorage.getItem(key));
+                } catch (e) {
+                    data[key] = 'Error parsing data';
+                }
+            });
+            
+            dataDiv.textContent = JSON.stringify(data, null, 2);
+            dataDiv.className = 'data-display';
+        }
+
+        function createTestChromaData() {
+            const testData = {
+                id: 'test_collection',
+                name: 'Test Collection',
+                documents: [
+                    {
+                        id: 'doc_1',
+                        content: 'This is a test document for ChromaDB',
+                        metadata: {
+                            title: 'Test Document',
+                            sourceType: 'PDF',
+                            department: 'Engineering',
+                            lastUpdated: new Date().toISOString()
+                        }
+                    }
+                ],
+                embeddings: [
+                    {
+                        id: 'doc_1',
+                        values: Array(768).fill(0).map(() => Math.random())
+                    }
+                ],
+                metadatas: [
+                    {
+                        id: 'doc_1',
+                        title: 'Test Document',
+                        content: 'This is a test document for ChromaDB',
+                        sourceType: 'PDF',
+                        department: 'Engineering'
+                    }
+                ]
+            };
+            
+            localStorage.setItem('chroma_collection_./data/vectorstores/chroma', JSON.stringify(testData));
+            showChromaData();
+            updateStats();
+            
+            const dataDiv = document.getElementById('chromaData');
+            dataDiv.innerHTML = '✅ Test ChromaDB data created successfully!';
+            dataDiv.className = 'data-display success';
+        }
+
+        function createTestFaissData() {
+            const indexData = {
+                embeddings: [
+                    Array(768).fill(0).map(() => Math.random()),
+                    Array(768).fill(0).map(() => Math.random())
+                ],
+                documentIds: ['doc_1', 'doc_2']
+            };
+            
+            const docsData = [
+                {
+                    id: 'doc_1',
+                    title: 'Test FAISS Document 1',
+                    content: 'This is a test document for FAISS',
+                    sourceType: 'TXT',
+                    department: 'Marketing'
+                },
+                {
+                    id: 'doc_2', 
+                    title: 'Test FAISS Document 2',
+                    content: 'This is another test document for FAISS',
+                    sourceType: 'PDF',
+                    department: 'Engineering'
+                }
+            ];
+            
+            localStorage.setItem('faiss_index_./data/vectorstores/faiss', JSON.stringify(indexData));
+            localStorage.setItem('faiss_docs_./data/vectorstores/faiss', JSON.stringify(docsData));
+            showFaissData();
+            updateStats();
+            
+            const dataDiv = document.getElementById('faissData');
+            dataDiv.innerHTML = '✅ Test FAISS data created successfully!';
+            dataDiv.className = 'data-display success';
+        }
+
+        function clearAllData() {
+            if (confirm('Are you sure you want to clear all vector store data?')) {
+                const keysToRemove = Object.keys(localStorage).filter(key => 
+                    key.includes('chroma') || key.includes('faiss')
+                );
+                
+                keysToRemove.forEach(key => localStorage.removeItem(key));
+                
+                document.getElementById('keysList').innerHTML = '<div class="success">All vector store data cleared!</div>';
+                document.getElementById('chromaData').textContent = 'No ChromaDB data found';
+                document.getElementById('faissData').textContent = 'No FAISS data found';
+                
+                updateStats();
+            }
+        }
+
+        // Initialize stats on load
+        updateStats();
+    </script>
+</body>
+</html>

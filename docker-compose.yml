@@ -1,0 +1,229 @@
+# Docker Compose Configuration for NextAI Knowledge System
+# 
+# This multi-service orchestration file sets up a complete AI-powered knowledge management system
+# with the following components:
+#
+# SERVICES:
+# - app: Main Node.js/Vite application with GPU support (port 3001)
+# - redis: In-memory data store for caching and sessions (port 6379)
+# - postgres: PostgreSQL database for metadata and user data (port 5433)
+# - ollama: Local LLM inference engine with GPU acceleration (port 11434)
+# - openwebui: Web interface for AI interactions (port 3005)
+# - duckdb: Vector database service for embeddings operations (port 8123)
+# - minio: S3-compatible object storage for files (ports 9000, 9001)
+# - nginx: Reverse proxy for routing traffic (port 80)
+#
+# REQUIREMENTS:
+# - NVIDIA GPU with Docker NVIDIA runtime support
+# - CUDA-capable hardware for GPU acceleration
+# - Sufficient disk space for model storage (ollama), databases, and vector stores
+#
+# ENVIRONMENT:
+# - Development mode with hot reload enabled
+# - GPU resources allocated to app and ollama services
+# - Inter-service communication via dedicated app-network bridge
+# - Persistent volumes for data durability across container restarts
+#
+# INITIALIZATION:
+# - init.sql script automatically initializes PostgreSQL schema
+# - Ollama pulls and manages LLM models on startup
+# - OpenWebUI configures default admin user and API access
+# - Vectorstores mounted for embedding persistence
+#
+# NOTES:
+# - Change default credentials (postgres123, minioadmin123, admin123) in production
+# - Update WEBUI_SECRET_KEY and OPENAI_API_KEY for security
+# - Customize nginx.conf for production SSL/TLS configuration
+# - Adjust resource limits based on available GPU VRAM and system memory
+
+version: '3.8'
+
+services:
+  # Main Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - VITE_API_URL=http://localhost:3000
+      - VITE_HOST=0.0.0.0
+      - VITE_PORT=3000
+    volumes:
+      - /home/kmail/Downloads/nexting:/app
+      - /app/node_modules
+      - ./vectorstores:/app/vectorstores
+      - ./data:/app/data
+      - ./config/ai-engine.json:/app/config/ai-engine.json:ro
+    depends_on:
+      - redis
+      - postgres
+      - ollama
+    networks:
+      - app-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # Redis for caching and session management
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - app-network
+
+  # PostgreSQL for metadata and user data
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: knowledge_system
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - app-network
+
+  # Ollama for local embeddings with GPU support
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - /usr/share/ollama/.ollama:/root/.ollama
+      - ./config/ai-engine.json:/config/ai-engine.json:ro
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_GPU=1
+      - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_MAX_QUEUE=512
+      - OLLAMA_LOAD_TIMEOUT=10m
+      - OLLAMA_REQUEST_TIMEOUT=10m
+      - OLLAMA_KEEP_ALIVE=5m
+      - OLLAMA_ORIGINS=*
+      - CUDA_VISIBLE_DEVICES=0
+      - NVIDIA_VISIBLE_DEVICES=all
+    pull_policy: always
+    networks:
+      - app-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # OpenWebUI for AI interface
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:latest
+    ports:
+      - "3005:8080"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - WEBUI_SECRET_KEY=your-secret-key-here-change-this-in-production
+      - DEFAULT_MODELS=llama3.2:latest
+      - ENABLE_SIGNUP=false
+      - DEFAULT_USER_ROLE=admin
+      - WEBUI_NAME=NextAI Interface
+      - ENABLE_API_KEYS=true
+      - API_KEY_CREATE_ENABLED=true
+      - DEFAULT_ADMIN_PERMISSIONS=full
+      - OPENAI_API_BASE_URL=http://localhost:3005/api/openai
+      - OPENAI_API_KEY=sk-nextai-default-key-12345
+      - DEFAULT_USER_EMAIL=kmail@kmail.at
+      - DEFAULT_USER_PASSWORD=admin123
+      - DEFAULT_USER_NAME=Mohammed Kmail
+      - DEFAULT_PERMISSIONS=full
+      - ENABLE_ADMIN_PANEL=true
+      - ENABLE_API_KEY_CREATION=true
+      - API_KEY_LENGTH=32
+      - API_KEY_PREFIX=sk-
+      - CORS_ALLOW_ORIGIN=*
+      - ENABLE_API_KEY_USER=true
+      - API_KEY_EXPIRE_DAYS=365
+      - MAX_API_KEYS_PER_USER=10
+      - DEFAULT_ADMIN_API_KEY_PERMISSIONS=true
+      - ENABLE_API_KEY_ADMIN=true
+      - ENABLE_OPENAI_API=true
+      - OPENAI_API_KEY_NAME=NextAI Default Key
+      - DISABLE_API_KEY_AUTH=false
+      - API_KEY_AUTH_REQUIRED=false
+      - ENABLE_API_KEY_SETTINGS=true
+    volumes:
+      - openwebui_data:/app/backend/data
+      - ./config/ai-engine.json:/app/config/ai-engine.json:ro
+    depends_on:
+      - ollama
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # DuckDB Service (for vector operations) - Simple approach
+  duckdb:
+    image: python:3.11-slim
+    ports:
+      - "8123:8123"
+    volumes:
+      - ./duckdb_server.py:/app/duckdb_server.py
+      - ./vectorstores:/data/vectorstores
+      - duckdb_data:/data
+    command: >
+      sh -c "pip install duckdb flask > /dev/null 2>&1 && python3 /app/duckdb_server.py"
+    networks:
+      - app-network
+
+  # MinIO for object storage (optional)
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    command: server /data --console-address ":9001"
+    networks:
+      - app-network
+
+  # Nginx reverse proxy (non-SSL for development)
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+    depends_on:
+      - app
+    networks:
+      - app-network
+
+volumes:
+  redis_data:
+  postgres_data:
+  duckdb_data:
+  ollama_data:
+  openwebui_data:
+  minio_data:
+
+networks:
+  app-network:
+    driver: bridge
