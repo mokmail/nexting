@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { SearchInterface } from './components/SearchInterface';
@@ -9,6 +8,8 @@ import { InsightsPanel } from './components/InsightsPanel';
 import { StatisticsPanel } from './components/StatisticsPanel';
 import { SiloManagement } from './components/SiloManagement';
 import { AIEnginePanel } from './components/AIEnginePanel';
+import { IndexingControl } from './components/IndexingControl';
+import { AdvancedSearch } from './components/AdvancedSearch';
 import { UserProfile, SourceType } from './types';
 import { globalConfigService } from './services/globalConfigService';
 
@@ -31,10 +32,10 @@ const INITIAL_USER: UserProfile = {
 };
 
 const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'search' | 'admin' | 'sources' | 'profile' | 'insights' | 'statistics' | 'silos' | 'ai-settings'>(() => {
+  const [activeTab, setActiveTab] = useState<'search' | 'admin' | 'sources' | 'profile' | 'insights' | 'statistics' | 'silos' | 'ai-settings' | 'indexing' | 'advanced-search'>(() => {
     try {
       const saved = localStorage.getItem('activeTab');
-      const allowed = ['search','admin','sources','profile','insights','statistics','silos','ai-settings'];
+      const allowed = ['search','admin','sources','profile','insights','statistics','silos','ai-settings','indexing','advanced-search'];
       if (saved && allowed.includes(saved)) return saved as any;
     } catch (e) {
       // ignore storage errors
@@ -216,6 +217,8 @@ const App: React.FC = () => {
             {activeTab === 'statistics' && <StatisticsPanel />}
             {activeTab === 'silos' && <SiloManagement />}
             {activeTab === 'ai-settings' && <AIEnginePanel user={user} setUser={setUser} />}
+            {activeTab === 'indexing' && <IndexingControl />}
+            {activeTab === 'advanced-search' && <AdvancedSearch onResultSelect={(result) => console.log('Selected result:', result)} />}
           </div>
         </div>
       </main>

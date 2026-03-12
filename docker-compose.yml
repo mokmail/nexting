@@ -45,15 +45,17 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "3000:3000"
+      - "3001:3001"  # config-server API
+      - "3002:3002"  # Vite dev server
     environment:
       - NODE_ENV=development
-      - VITE_API_URL=http://localhost:3000
+      - VITE_API_URL=http://127.0.0.1:3001
       - VITE_HOST=0.0.0.0
-      - VITE_PORT=3000
+      - VITE_PORT=3002
+      - OPENSEARCH_PROTOCOL=http
     volumes:
       - /home/kmail/Downloads/nexting:/app
-      - /app/node_modules
+      - node_modules:/app/node_modules
       - ./vectorstores:/app/vectorstores
       - ./data:/app/data
       - ./config/ai-engine.json:/app/config/ai-engine.json:ro
@@ -198,6 +200,8 @@ services:
       - bootstrap.memory_lock=true
       - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
       - cluster.name=nextai-opensearch
+      # Disable security for local development (accept self-signed certs / no auth)
+      - DISABLE_SECURITY_PLUGIN=true
     ulimits:
       memlock:
         soft: -1
@@ -266,6 +270,7 @@ volumes:
   minio_data:
   opensearch_data:
   opensearch_dashboards_data:
+  node_modules:
 
 networks:
   app-network:

@@ -6,26 +6,26 @@ export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     return {
       server: {
-        port: 3000,
-        host: true, // This will bind to all interfaces
+        port: 3002,
+        host: true,
         strictPort: false,
         proxy: {
-          // Direct Ollama API access (using Docker hostname)
+          // Direct Ollama API access (localhost for local development)
           '/api/tags': {
-            target: 'http://ollama:11434/api',
+            target: 'http://localhost:11434/api',
             changeOrigin: true,
             secure: false,
             rewrite: (path) => path.replace(/^\/api/, ''),
           },
           '/api/models': {
-            target: 'http://openwebui:8080',
+            target: 'http://localhost:3005',
             changeOrigin: true,
             secure: false,
             rewrite: (path) => path.replace(/^\/api/, '/api'),
           },
           // Ollama proxy
           '/api/ollama': {
-            target: 'http://ollama:11434',
+            target: 'http://localhost:11434',
             changeOrigin: true,
             secure: false,
             rewrite: (path) => path.replace(/^\/api\/ollama/, ''),
@@ -70,7 +70,7 @@ export default defineConfig(({ mode }) => {
         },
         // Configuration API proxy
         '/api/save-config': {
-          target: 'http://localhost:3001',
+          target: 'http://127.0.0.1:3001',
           changeOrigin: true,
           secure: false,
           rewrite: (path) => path.replace(/^\/api\/save-config/, '/save-config'),
@@ -87,7 +87,7 @@ export default defineConfig(({ mode }) => {
           }
         },
         '/api/get-config': {
-          target: 'http://localhost:3001',
+          target: 'http://127.0.0.1:3001',
           changeOrigin: true,
           secure: false,
           rewrite: (path) => path.replace(/^\/api\/get-config/, '/get-config'),
@@ -100,6 +100,56 @@ export default defineConfig(({ mode }) => {
             });
             proxy.on('proxyRes', (proxyRes, req, res) => {
               console.log('Received Config Get Response from the Target:', proxyRes.statusCode, req.url);
+            });
+          }
+        },
+        // Search API proxy (explicit to avoid IPv6 localhost resolution issues)
+        '/api/search': {
+          target: 'http://127.0.0.1:3001',
+          changeOrigin: true,
+          secure: false,
+          rewrite: (path) => path.replace(/^\/api\/search/, '/api'),
+          configure: (proxy, options) => {
+            proxy.on('error', (err, req, res) => {
+              console.log('search proxy error', err);
+            });
+            proxy.on('proxyReq', (proxyReq, req, res) => {
+              console.log('Sending Search Request to the Target:', req.method, req.url);
+            });
+            proxy.on('proxyRes', (proxyRes, req, res) => {
+              console.log('Received Search Response from the Target:', proxyRes.statusCode, req.url);
+            });
+          }
+        },
+        '/api/index': {
+          target: 'http://127.0.0.1:3001',
+          changeOrigin: true,
+          secure: false,
+          configure: (proxy, options) => {
+            proxy.on('error', (err, req, res) => {
+              console.log('index proxy error', err);
+            });
+            proxy.on('proxyReq', (proxyReq, req, res) => {
+              console.log('Sending Index Request to the Target:', req.method, req.url);
+            });
+            proxy.on('proxyRes', (proxyRes, req, res) => {
+              console.log('Received Index Response from the Target:', proxyRes.statusCode, req.url);
+            });
+          }
+        },
+        '/api/health': {
+          target: 'http://127.0.0.1:3001',
+          changeOrigin: true,
+          secure: false,
+          configure: (proxy, options) => {
+            proxy.on('error', (err, req, res) => {
+              console.log('health proxy error', err);
+            });
+            proxy.on('proxyReq', (proxyReq, req, res) => {
+              console.log('Sending Health Request to the Target:', req.method, req.url);
+            });
+            proxy.on('proxyRes', (proxyRes, req, res) => {
+              console.log('Received Health Response from the Target:', proxyRes.statusCode, req.url);
             });
           }
         }

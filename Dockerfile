@@ -13,13 +13,14 @@ RUN npm install --legacy-peer-deps
 # Create necessary directories
 RUN mkdir -p vectorstores/duckdb data logs
 
-# Expose port
-EXPOSE 3000
+# Expose ports
+EXPOSE 3001
+EXPOSE 3002
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:3000/ || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://localhost:3002/ || exit 1
 
-# Start the application in development mode
+# Start application in development mode
 # Note: Source code will be mounted via docker-compose volume
-CMD ["npm", "run", "dev"]
+CMD ["sh", "-c", "npm run dev:api & sleep 3 && npm run dev:vite"]

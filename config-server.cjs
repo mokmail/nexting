@@ -13,6 +13,9 @@ app.use(express.json());
 // Configuration API routes
 app.use('/api/config', require('./api/config.cjs'));
 
+// Combined search and index API routes
+app.use('/api', require('./api/search.cjs'));
+
 // Serve static files (for serving the JSON config)
 app.use(express.static('.'));
 
@@ -22,7 +25,7 @@ app.get('/health', (req, res) => {
 });
 
 // Start server
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`Configuration server running on port ${PORT}`);
   console.log(`Health check: http://localhost:${PORT}/health`);
 });

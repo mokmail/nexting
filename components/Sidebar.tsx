@@ -2,8 +2,8 @@
 import React from 'react';
 
 interface SidebarProps {
-  activeTab: 'search' | 'admin' | 'sources' | 'profile' | 'insights' | 'statistics' | 'silos' | 'ai-settings';
-  setActiveTab: (tab: 'search' | 'admin' | 'sources' | 'profile' | 'insights' | 'statistics' | 'silos' | 'ai-settings') => void;
+  activeTab: 'search' | 'admin' | 'sources' | 'profile' | 'insights' | 'statistics' | 'silos' | 'ai-settings' | 'indexing' | 'advanced-search';
+  setActiveTab: (tab: 'search' | 'admin' | 'sources' | 'profile' | 'insights' | 'statistics' | 'silos' | 'ai-settings' | 'indexing' | 'advanced-search') => void;
   userRole: string;
 }
 
@@ -26,6 +26,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, userR
     )},
     { id: 'sources', label: 'Sources', icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>
+    )},
+    { id: 'indexing', label: 'Indexing', icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2m-9 4V5a1 1 0 011-1h6a1 1 0 011 1v1M5 9h14l1 12H4L5 9z" /></svg>
+    )},
+    { id: 'advanced-search', label: 'Adv Search', icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>
     )},
   ];
 
